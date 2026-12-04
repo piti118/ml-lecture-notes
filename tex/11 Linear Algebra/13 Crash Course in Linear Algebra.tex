@@ -1,0 +1,674 @@
+\documentclass[a4paper, 12pt]{article}
+
+\usepackage{fullpage}
+\usepackage[top=0.5in, bottom=1.5in, left=0.5in, right=0.5in, footskip=4em]{geometry}
+\usepackage{amsmath}
+\usepackage{fancyhdr}
+\usepackage{pgfornament}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{xspace}
+\usepackage{lastpage}
+\usepackage{multicol}
+\usepackage{blindtext}
+\usepackage{titling}
+\usepackage{standalone}
+\usepackage{pgfplots}
+\usepackage{hyperref}
+\usepackage{tkz-euclide}
+\pgfplotsset{compat=1.9}
+\usetikzlibrary{calc}
+\usepackage{fp}
+\usetikzlibrary{fixedpointarithmetic}
+\usepackage{lineno}
+\usetikzlibrary{arrows.meta}
+\usetikzlibrary{quotes,angles}
+\usetikzlibrary{positioning}
+\usepackage{array}
+
+\linenumbers
+\makeatletter
+% Make a copy of macros responsible for entering display math mode
+\let\start@align@nopar\start@align
+\let\start@gather@nopar\start@gather
+\let\start@multline@nopar\start@multline
+% Add the "empty line" command to the macros
+\long\def\start@align{\par\start@align@nopar}
+\long\def\start@gather{\par\start@gather@nopar}
+\long\def\start@multline{\par\start@multline@nopar}
+\makeatother
+\setlength{\columnsep}{1cm}
+%opening
+
+\newcommand{\course}{Pattern Recognition}
+\title{Crash Course in Linear Algebra}
+\newcommand{\weekno}{13}
+
+\newcommand{\epv}[1]{\ensuremath{\left< #1 \right>}\xspace}
+\newcommand{\variance}{\ensuremath{\text{Var}}}
+\newcommand{\eout}{\ensuremath{E_\text{out}}\xspace}
+\newcommand{\ein}{\ensuremath{E_\text{in}}\xspace}
+\newcommand{\cx}{\ensuremath{\mathcal{X}}\xspace}
+\newcommand{\cz}{\ensuremath{\mathcal{Z}}\xspace}
+\newcommand{\eoutv}{\ensuremath{\eout^\text{V}}\xspace}
+\newcommand\rtheta[2]{{#1*cos(#2)},{#1*sin(#2)}}
+\newcommand*{\vertbar}{\rule[-1ex]{0.5pt}{2.5ex}}
+\newcommand*{\horzbar}{\rule[.5ex]{2.5ex}{0.5pt}}
+\DeclareMathOperator{\cov}{Cov}
+\DeclareMathOperator{\Var}{Var}
+\DeclareMathOperator{\Ex}{E}
+\pagestyle{fancy}
+\renewcommand{\headrulewidth}{0pt}
+\lfoot{\small{\course}: Week \weekno}
+\rfoot{\small{\thetitle}}
+\rhead{}
+\cfoot{\pgfornament[height=1em, ydelta=-0.4em]{11} \thepage of \pageref{LastPage}  \pgfornament[height=1em, ydelta=-0.4em]{14}}
+
+\DeclareMathOperator{\sign}{sign}
+\newcommand{\vect}[1]{\ensuremath{\mathbf{#1}}\xspace}
+
+\tikzstyle{every picture}+=[remember picture]
+\newcommand{\bwgrid}[1]{
+	\def \aaa #1
+	
+	\foreach \y in {0,1,2} {
+		\foreach \x in {0,1,2} {
+			\pgfmathsetmacro{\clr}{\aaa[\x][\y]}
+			%\message{aaa \clr}
+			\definecolor{MyColor}{rgb}{\clr,\clr,\clr}
+			\path[fill=MyColor] (\x,\y) rectangle ++(1,1); 
+		}
+	}
+	\draw[step=1cm,very thin] (0,0) grid (3,3);	
+}
+
+
+\begin{document}
+\begin{center}
+	\textcolor{orange}{\textsc{\course}}\\
+	\huge\textbf{\textsc{\thetitle}}\\
+	\pgfornament[width=0.7\textwidth, color=white!30!black]{89}
+\end{center}
+
+\section*{Vector Basic\footnote{This is not a rigorous treatment for any of the concepts. For rigorous treatment, look elsewhere. What we are trying to do here is to get the intuition across.
+}}
+Vector can be represent as
+\begin{align*}
+	\vec{A} = A_1 \hat{e}_1 + A_2 \hat{e}_2 + \ldots
+\end{align*}
+
+Where $\hat{e}_1, \hat{e}_2, \ldots$ are called \textbf{basis}. It just a fancy word for unit vector in which we use to define our vector.
+
+Think about it as $\hat{x}$ and $\hat{y}$ you have seen in physics. We normally use $\hat{x}$ and $\hat{y}$ since it has two nice properties that
+\begin{enumerate}
+	\item It is a \textbf{unit vector}; meaning that the length of it is 1. 
+	\[
+	\hat{e}_i \cdot \hat{e}_i = 1 \; \forall i
+	\]
+	\item Each of the basis are \textbf{orthorgonal} to each other. This means \[
+	 \hat{e}_i \cdot \hat{e}_j = 0 \; \text{if } i \ne j
+	\]
+\end{enumerate}
+To sound more fancy the two can be written succintly using kronecker delta function as
+\begin{align*}
+	\vec{e}_i \cdot \vec{e}_j = \delta_{ij}
+\end{align*}
+where
+\begin{align*}
+	\delta_{ij} = \begin{cases}
+		1 & \text{if } i=j\\
+		0 & \text{if } i\ne j
+	\end{cases}
+\end{align*}
+
+The basis that satisfy the two above equation is called \textbf{orthornormal} basis and it is the basis like this that allows us to do dot product very easily.
+\begin{align}\begin{split}
+	\vec{A} \cdot \vec{B} =& (A_1 \hat{e}_1 + A_2\hat{e}_2) \cdot (B_1 \hat{e}_1 + B_2\hat{e}_2)\\
+	=& A_1B_1(\hat{e}_1 \cdot \hat{e}_1) + A_1B_2(\hat{e}_1 \cdot \hat{e}_2) + A_2B_1(\hat{e}_2 \cdot \hat{e}_1) + A_2B_2(\hat{e}_2 \cdot \hat{e}_2)\\
+	=&A_1B_1\times 1 + A_1B_2\times 0 + A_2B_1\times 0 + A_2B_2\times 1\\
+	=& A_1B_1 + A_2B_2 \label{algebraicdef}
+\end{split}\end{align}
+without this property dot product would be a bit more complicated.
+
+\subsubsection*{Dot Product is Projection Length}
+
+Let us get an intuitive feeling about the dot product. The first time you learn dot product it is defined as the product of the two length and the angle between the two. This is called geometrical definition of dot product.
+\[
+	\vec{A}\cdot\vec{B} = |\vec{A}||\vec{B}| \cos \theta
+\]
+
+Typically when we have computer do calculation we normally use the algebraic definition of the dot product show in Equation \ref{algebraicdef}. The two definition are equivalent. The proof is a bit tedious; if you are curious you can find it on Internet\footnote{
+	\url{http://www.mit.edu/\~hlb/StantonGrant/18.02/details/tex/lec1snip2-dotprod.pdf}
+}.
+
+The geometrical definition of dot product has a very nice intepretation. \textbf{The dot product is the length of projection of one vector onto another}. Everytime you see a dot product I want you to have this automatically in your head and everytime you need to do a projection I want you to think dot product is what I need. Let us see why this is the case.
+
+\begin{center}
+	\begin{tikzpicture}[>=latex]
+	\begin{axis}[xmin=0, xmax=5, ymin=0, ymax=5, grid=both]
+	\coordinate (O) at (axis cs:0,0);
+	\coordinate (A) at (axis cs:2,4);
+	\coordinate (B) at (axis cs:4,1);
+	\coordinate (P) at ($(O)!(A)!(B)$);
+	\draw[-{Latex[length=5mm,width=5mm]}, red] (O) -- node[left]{$\vec{A}$} (A);
+	\draw[-{Latex[length=5mm,width=5mm]}, blue] (O) -- node[midway, below]{$\vec{B}$} (B);
+	\pic["$\theta$", draw, <->, angle eccentricity=0.6, angle radius=1cm]	{angle=B--O--A};;
+	\draw[dashed] (A) -- (P); 
+	\draw[|-|, black, ultra thick] (O) -- (P) node[midway, above]{$|A| \cos \theta$} ;
+	\end{axis}
+	\end{tikzpicture}
+\end{center}
+
+The picture above illustrate the following view of the definition
+
+\[
+\vec{A}\cdot\vec{B} = \left ( |\vec{A}| \cos \theta \right) |\vec{B}|
+\]
+
+where $|\vec{A}| \cos \theta$ is just the length of projection of $\vec{A}$ onto $\vec{B}$. This basically means the length of $\vec{A}$ in the direction of $\vec{B}$.
+
+This means that\footnote{You can do the same exercise and convice yourself that it means the other way too. \[\vec{A}\cdot\vec{B} = (\text{length projection of $\vec{B}$ onto $\vec{A}$}) \times (\text{length of $\vec{A}$})\]}
+
+\begin{align}
+\vec{A}\cdot\vec{B} = (\text{length projection of $\vec{A}$ onto $\vec{B}$}) \times (\text{length of $\vec{B}$})
+\end{align}
+
+The real use of this interpretation comes in when $\vec{B}$ is a unit vector like (eg. those basis vector $\hat{e}_1, \hat{e}_2, \ldots $). The above equation becomes
+
+\begin{align}
+\vec{A}\cdot\hat{e}_i =& \text{length of $\vec{A}$ in the direction of $\hat{e}_i$}\\
+=& \text{component of $\vec{A}$ in $\hat{e}_i$ direction }\\
+=& A_i \label{componenteq}
+\end{align}
+
+The last line is very important. It says that if we have a vector and we want to find the component of it for basis $\hat{e}_i$ all we need to do is to compute dot product.
+
+One more useful information about the dot product is about orthorgonality(perpendicularity). When
+the two vectors are perpendicular the dot product is zero.
+\[
+	\vec{A} \cdot \vec{B} = |\vec{A}| |\vec{B}| \cos 90^\circ  = 0
+\]
+
+\subsection*{Vector Components and Vector Basis}
+
+Let us elaborate a little bit more on Equation \ref{componenteq}. Consider the vector in the picture below
+\begin{center}
+\begin{tikzpicture}[>=latex]
+\begin{axis}[
+axis x line=center,
+axis y line=center,
+xmin=-2, xmax=5, ymin=-2, ymax=5, grid=both, xtick={-2,-1,...,5},  ytick={-2,-1,...,5}]
+	\draw[-{Latex[length=5mm,width=5mm]}, blue] (axis cs:0,0) -- (axis cs:3,4) node[midway, above]{$\vec{A}$};
+	\draw[-{Latex[length=2mm,width=2mm]}, teal] (axis cs:0,0) -- node[midway, left]{$\hat{y}$}(axis cs:0,1);
+	\draw[-{Latex[length=2mm,width=2mm]}, magenta] (axis cs:0,0) -- node[midway, below]{$\hat{x}$}(axis cs:1,0);
+\end{axis}
+\end{tikzpicture}
+\end{center}
+
+We normall \textbf{represent} this vector as
+\[
+	\vec{A} = 3 \hat{x} + 4 \hat{y}
+\]
+and the reason for that is the length of $\vec{A}$ in $\hat{x}$ direction is $3$ and the length of $\vec{A}$ in $\hat{y}$ direction is $4$. The length in each of basis direction are the \textbf{components} of $\vec{A}$. For example, the component of $\vec{A}$ in $\hat{x}$ direction is 3.
+
+However, $3 \hat{x} + 4 \hat{y}$ is not the only way to represent $\vec{A}$. We can use other basis too. For example, let us consider another set of orthornormal basis $\{\hat{e}_1, \hat{e}_2\}$ which is a little bit tilted compared to standard $\hat{x}$ and $\hat{y}$.
+\begin{align*}
+	\hat{e}_1 =& \frac{\sqrt{3}}{2} \hat{x} + \frac{1}{2} \hat{y}\\
+	\hat{e}_2 =& -\frac{1}{2} \hat{x} + \frac{\sqrt{3}}{2} \hat{y}\\
+\end{align*}
+You can verify that these two are orthornormal basis. $\hat{e}_1$ and $\hat{e}_2$ along with $\vec{A}$ are shown in the figure below
+
+\begin{center}
+\begin{tikzpicture}[>=latex]
+	\begin{axis}[
+	axis x line=center,
+	axis y line=center,
+	xmin=-2, xmax=5, ymin=-2, ymax=5, grid=both, xtick={-2,-1,...,5},  ytick={-2,-1,...,5}]
+	\draw[-{Latex[length=5mm,width=5mm]}, blue] (axis cs:0,0) -- (axis cs:3,4) node[midway, above]{$\vec{A}$};
+	\draw[-{Latex[length=2mm,width=2mm]}, teal, opacity=0.4] (axis cs:0,0) -- node[midway, left]{$\hat{y}$}(axis cs:0,1);
+	\draw[-{Latex[length=2mm,width=2mm]}, magenta, opacity=0.4] (axis cs:0,0) -- node[midway, below]{$\hat{x}$}(axis cs:1,0);
+	
+	\draw[-{Latex[length=2mm,width=2mm]}, teal] (axis cs:0,0) -- node[midway, left]{$\hat{e}_2$}(axis cs:\rtheta{1}{120});
+	\draw[-{Latex[length=2mm,width=2mm]}, magenta] (axis cs:0,0) -- node[midway, below]{$\hat{e}_1$}(axis cs:\rtheta{1}{30});
+	\end{axis}
+	\end{tikzpicture}
+\end{center}
+
+Our goal is to represent $\vec{A}$ in terms of $\hat{e}_1$ and $\hat{e}_2$. That means we need to \textbf{find the component} of $\vec{A}$ along $\hat{e}_1$ and $\hat{e}_2$.  This is very easy to do. All we need to do is to compute $A_1 = \vec{A}\cdot\hat{e}_1$ and $A_2 = \vec{A}\cdot\hat{e}_2$ which are\footnote{Equation \ref{algebraicdef} work only if you express the two vectors in the exactly the same orthornormal basis in this case we express both vectors in terms of $\{\hat{x}, \hat{y}\}$}
+\begin{align}
+	A_1 = \vec{A}\cdot\hat{e}_1 = (3 \hat{x} + 4 \hat{y}) \cdot \left(\frac{\sqrt{3}}{2} \hat{x} + \frac{1}{2} \hat{y}\right) = \frac{3\sqrt{3}}{2} + 2 = 4.59\\
+	A_2 = \vec{A}\cdot\hat{e}_2 = (3 \hat{x} + 4 \hat{y}) \cdot \left(-\frac{1}{2} \hat{x} + \frac{\sqrt{3}}{2} \hat{y}\right)= -\frac{3}{2} + 2\sqrt{3} = 1.96
+\end{align}
+
+Thus,
+\begin{align}
+	\vec{A} = 4.59 \hat{e}_1 - 1.96 \hat{e}_2= 3 \hat{x} + 4 \hat{y}
+\end{align}
+I put two equality in the same line for a very important reason. \textbf{Both of the representations are representing exactly the same object.} We are expressing exactly that same quantity in two different basis. One can go back and forth between the two. There is no information loss here. Later on we will find that some basis are more useful than another.
+
+\subsection*{Matrix Multiplication as A Bunch of Dot Products}
+
+Here is a little known fact with matrix multiplication which will be useful for getting an insight when you see a complicated looking equation. First, we normally represent a vector using a column matrix of components. For example,
+
+\[
+\vec{A} = 3 \hat{e}_1 + 4 \hat{e}_2 = \begin{bmatrix}
+	3 \\
+	4
+\end{bmatrix}_{\{\hat{e}_1, \hat{e}_2\}}
+\]
+
+The basis subscript for the matrix indicate that we use the component in that basis to write down the matrix. Normally this is clear on which basis we are talking about so people usually drop it. When it's unclear which basis we are talking about we will write it down explicitly.
+
+Similarly, the transpose of the vector\footnote{Fancy name for it is dual vector.} can be represented by 
+row matrix.
+
+\[
+\vec{A}^T = \begin{bmatrix}
+3 & 4
+\end{bmatrix}_{\{\hat{e}_1, \hat{e}_2\}}
+\]
+
+This means the dot product can be written as the matrix multiplication of transpose and another matrix. For example,
+Let
+\begin{align}
+	\vec{A} =& 3 \hat{e}_1 + 4 \hat{e}_2\\
+	\vec{B} =& 5 \hat{e}_1 + 6 \hat{e}_2
+\end{align}
+The dot product of the two vectors $(3 \hat{e}_1 + 4 \hat{e}_2) \cdot (5 \hat{e}_1 + 6 \hat{e}_2)$ is given by
+\begin{align}
+	\vec{A} \cdot \vec{B} &= A^T B \\
+	&= \begin{bmatrix}
+		3 & 4
+	\end{bmatrix}
+	\times
+	\begin{bmatrix}
+		5 \\
+		6
+	\end{bmatrix} \\
+	&= [39]\\
+	&= 39
+\end{align}
+
+This should be viewed as the dot product and matrix multiplication is essentially the same thing. There is no reason we should stop at just 1. Let us consider a larger matrix multiplication.
+
+\begin{align}
+\begin{bmatrix}
+	1 & 2\\
+	3 & 4\\
+	5 & 6
+\end{bmatrix}
+\times
+\begin{bmatrix}
+	7 \\
+	8
+\end{bmatrix} = 
+\begin{bmatrix}
+	7 \times 1 + 8 \times 2\\
+	7 \times 3 + 8 \times 4\\
+	7 \times 5 + 8 \times 6	
+\end{bmatrix}
+\end{align}
+
+You can see that each line looks a lot like a dot product that is
+
+\begin{align}
+	\left[
+	 \begin{array}{ccc}
+	 \horzbar & \vec{A}_1^T &\horzbar \\
+	 \horzbar & \vec{A}_2^T &\horzbar \\
+	 \horzbar & \vec{A}_3^T &\horzbar \\
+	 & \vdots & \\
+	 \horzbar & \vec{A}_n^T &\horzbar
+	\end{array}
+	 \right]
+	 \times
+	 \left[
+	 \begin{array}{c}
+	 \vertbar\\
+	 \vec{B}\\
+	 \vertbar
+	 \end{array}
+	 \right]
+	 = \left[
+		 \begin{array}{c}
+		 \vec{A}_1 \cdot \vec{B} \\
+		 \vec{A}_2 \cdot \vec{B} \\
+		 \vec{A}_3 \cdot \vec{B} \\
+		 \vdots \\
+		 \vec{A}_n \cdot \vec{B} \\
+		 \end{array}
+	 \right]
+\end{align}
+
+So, when you see matrix multiplication, think that it is just a bunch of dot product. This is also why np.dot in numpy does matrix multiplication.
+
+\subsection*{Non Trivial Solution to System of Homogeneous Linear Equation}
+
+Let us consider the following system of equations
+\begin{align}
+	2 x + 3 y & = 0 \\
+	4 x + 2 y & = 0
+\end{align}
+The equations above are linear and homogeneous. The homogeneous is from the 0 on the right handside.
+If you try to solve this equation you will find that the only solution is the trivial solution: $x = 0$ and $y = 0$. In fact most of the system of homogeneous linear equations has only trivial solution.
+
+Let us consider another system of equations
+\begin{align}
+	1 x + 2 y &= 0 \\
+	2 x + 4 y &= 0
+\end{align}
+Once you solve these equations you will find that there are infinitely many solutions. For example, $x = 2 y = -1$ or $x = 4 , y = -2$ will do. You may also notice that they are essentially the same equation.
+
+The system equation can be represented with matrix equation; for example, the equatinos above can be written as
+\[
+	\begin{bmatrix}
+	1 & 2 \\
+	2 & 4
+	\end{bmatrix} \times
+	\begin{bmatrix}
+	x \\
+	y
+	\end{bmatrix} =
+	\begin{bmatrix}
+	0 \\
+	0
+	\end{bmatrix}
+\]
+or succintly
+\[
+	\mathbf{A} \vec{x} = 0
+\]
+where $\mathbf{A}$ is a matrix.
+
+One can actually prove that these are the only two situations we can have for system of equations 
+\begin{itemize}
+	\item The only solution is trivial solution.
+	\item Or there are infinitely many solutions.
+\end{itemize}
+
+Our goal here is to find the condition for matrix $\mathbf{A}$ such that it has infinitely many solutions. This is easy if we view the matrix multiplication as a dot product.
+
+\begin{align}
+\left[
+\begin{array}{ccc}
+\horzbar & \vec{A}_1^T &\horzbar \\
+\horzbar & \vec{A}_2^T &\horzbar \\
+\horzbar & \vec{A}_3^T &\horzbar \\
+& \vdots & \\
+\horzbar & \vec{A}_n^T &\horzbar
+\end{array}
+\right]
+\times
+\left[
+\begin{array}{c}
+\vertbar\\
+\vec{x}\\
+\vertbar
+\end{array}
+\right]
+= \left[
+\begin{array}{c}
+\vec{A}_1 \cdot \vec{x} \\
+\vec{A}_2 \cdot \vec{x} \\
+\vec{A}_3 \cdot \vec{x} \\
+\vdots \\
+\vec{A}_n \cdot \vec{x} \\
+\end{array}
+\right]
+=
+\left[
+\begin{array}{c}
+0 \\
+0 \\
+0 \\
+\vdots \\
+0 \\
+\end{array}
+\right]
+\end{align}
+
+The above equation implies that for the equation to be true $\vec{x}$ has to be perpendicular to all the $\vec{A}_i$. Let us try to understand this for 2 dimension problem. Let $\vec{A}_1$ and $\vec{A}_2$ be two vector illustrated below.
+
+\begin{center}
+	\begin{tikzpicture}
+\begin{axis}[xmin=-5, xmax=5, ymin=-5, ymax=5,	axis x line=center, axis y line=center, grid=both]
+\draw[-{Latex[length=2mm,width=2mm]}, teal, thick] (axis cs:0,0) -- (axis cs:\rtheta{5}{30}) node[midway]{$\vec{A}_1$};
+\draw[-{Latex[length=2mm,width=2mm]}, red, thick] (axis cs:0,0) -- (axis cs:\rtheta{5}{70}) node[midway]{$\vec{A}_2$};
+\end{axis}
+\end{tikzpicture}
+\end{center}
+
+The system of equation $\mathbf{A} \vec{x} = 0$ requires us to find the vector $\vec{x}$ that is perpendicular to \textbf{both} $\vec{A}_1$ and $\vec{A}_2$ at the same time. Yet, the vector that is perpendicular to $\vec{A}_1$ and $\vec{A}_2$ do not point in the same direction as illustrated below.
+
+\begin{center}
+	\begin{tikzpicture}
+	\begin{axis}[xmin=-5, xmax=5, ymin=-5, ymax=5,	axis x line=center, axis y line=center, grid=both]
+	\draw[-{Latex[length=2mm,width=2mm]}, teal, thick] (axis cs:0,0) -- (axis cs:\rtheta{5}{30}) node[midway]{$\vec{A}_1$};
+	\draw[-{Latex[length=2mm,width=2mm]}, red, thick] (axis cs:0,0) -- (axis cs:\rtheta{5}{70}) node[midway]{$\vec{A}_2$};
+	
+	\draw[-{Latex[length=2mm,width=2mm]}, teal, thick, dashed] (axis cs:0,0) -- (axis cs:\rtheta{5}{120});
+	\draw[-{Latex[length=2mm,width=2mm]}, red, thick, dashed] (axis cs:0,0) -- (axis cs:\rtheta{5}{160});
+	\end{axis}
+	\end{tikzpicture}
+\end{center}
+
+In this case, the only vector that would satisfy $\mathbf{A}\vec{x} = 0$ would be $\vec{x}=0$; the trivial solution.
+
+So, to get nontrivial solution we need to get the dash teal and red line to point in the same direction. To do that, we need $\vec{A}_1$ and $\vec{A}_2$ to point in the same direction as illustrated below. In general as long as there is \textbf{no ``volume/area''} cover by all the vector $\vec{A}_i$ then we can find at least one vector that satisfy the equation.
+
+\begin{center}
+	\begin{tikzpicture}
+	\begin{axis}[xmin=-5, xmax=5, ymin=-5, ymax=5,	axis x line=center, axis y line=center, grid=both]
+	\draw[-{Latex[length=2mm,width=2mm]}, teal, thick] (axis cs:0,0) -- (axis cs:\rtheta{5}{30}) node[midway, below]{$\vec{A}_1$};
+	\draw[-{Latex[length=2mm,width=2mm]}, red, thick] (axis cs:0,0) -- (axis cs:\rtheta{5}{30}) node[midway, above]{$\vec{A}_2$};
+	
+	\draw[-{Latex[length=2mm,width=2mm]}, teal, thick, dashed] (axis cs:0,0) -- (axis cs:\rtheta{5}{120});
+	\draw[-{Latex[length=2mm,width=2mm]}, red, thick, dashed] (axis cs:0,0) -- (axis cs:\rtheta{5}{120});
+	\end{axis}
+	\end{tikzpicture}
+\end{center}
+
+In this case any vector $\vec{x}$ along the dashed line would satisfy the equation.
+
+Let look at what this means for matrix $\mathbf{A}$. Let
+\[
+	A = \begin{bmatrix}
+		a & b\\
+		c & d
+	\end{bmatrix}
+\]
+This means that
+\begin{align*}
+	\vec{A}_1 &= a \hat{e}_1 + b \hat{e}_2\\
+	\vec{A}_2 &= c \hat{e}_1 + d \hat{e}_2
+\end{align*}
+Since we require that $\vec{A}_1$ and $\vec{A}_2$ to point in the same direction, this means
+\[
+	\vec{A}_1 = k \vec{A}_2 \; \exists k \ne 0
+\]
+
+Thus we have two equation one for each direction.
+\begin{align}
+	a & = kb \\
+	c & = kd
+\end{align}
+
+Dividing the two we have
+\begin{align}
+	\frac{a}{c} & = \frac{b}{d}
+\end{align}
+or
+\begin{align}
+	ad - cd = 0
+\end{align}
+This is a very familiar looking expression. The left hand side is nothing but the determinant of matrix $\mathbf{A}$. This is also true in higher dimension since the determinant is the same thing as ``area/volume'' up to a minus sign. So we have our condition that the equation
+\[
+	\mathbf{A} \vec{x} = 0
+\] 
+will have non trivial solution if and only if\footnote{for rigorous proof google up.}
+\begin{align}
+	\det{\mathbf{A}} = 0
+\end{align}
+This is probably the most important use of determinant. Let us see why this fact is useful.
+
+\subsection*{Eigenvector and  Eigenvalue}
+
+Let us start with a an observation. Given a square matrix
+\[
+ \mathbf{A} = \begin{bmatrix}
+		6 & 7\\
+		2 & 11
+	\end{bmatrix}
+\]
+Let try to multiply it with $\vec{x} = (0,1)$
+\[
+	\mathbf{A} \vec{x} = \begin{bmatrix}
+	7 \\
+	11
+	\end{bmatrix}
+\]
+Then we multiply the result again
+\[
+\mathbf{A} \begin{bmatrix}
+7 \\
+11
+\end{bmatrix} = \ldots 
+\]
+Then we keep doing this. We will find that there is a stationary direction which it it seems to get locked in place. The figure below shows the unit vector of the resulting vector after each iteration.
+\begin{center}
+	\begin{tikzpicture}
+	\begin{axis}[xmin=-1.5, xmax=1.5, ymin=-1.5, ymax=1.5,	axis x line=center, axis y line=center, grid=both]
+\draw[-{Latex[length=2mm,width=2mm]}, red, thick, dashed] (axis cs:0,0) -- (axis cs:0.00, 1.00) node[at end]{0};
+\draw[-{Latex[length=2mm,width=2mm]}, red, thick, dashed] (axis cs:0,0) -- (axis cs:0.54, 0.84) node[at end]{1};
+\draw[-{Latex[length=2mm,width=2mm]}, red, thick, dashed] (axis cs:0,0) -- (axis cs:0.66, 0.75) node[at end]{2};
+\draw[-{Latex[length=2mm,width=2mm]}, red, thick, dashed] (axis cs:0,0) -- (axis cs:0.69, 0.72) node[at end]{3};
+\draw[-{Latex[length=2mm,width=2mm]}, red, thick, dashed] (axis cs:0,0) -- (axis cs:0.70, 0.71) node[at end]{4};
+\draw[-{Latex[length=2mm,width=2mm]}, red, thick, dashed] (axis cs:0,0) -- (axis cs:0.71, 0.71) node[at end]{5};
+	\end{axis}
+	\end{tikzpicture}
+\end{center}
+
+
+These stationary directions are called \textbf{Eigenvector}. Each matrix except in some special case has prefered direction. These fixed direction has many applications which we will learn later on. Let us learn how to find one by hand\footnote{Normally you don't do that. We have computer for a reason.}
+
+Let us consider the following matrix
+\[
+	\mathbf{A} = \begin{bmatrix}
+		6 & 7\\
+		2 & 11
+	\end{bmatrix}
+\]
+if $\vec{x}$ is of a stationary direction then the resulting vector from multiplication would just be the same vector $\vec{x}$ multiply by some constant $\lambda$.
+\begin{align}
+	\mathbf{A} \vec{x} = \lambda \vec{x} \label{eigenvec}
+\end{align}
+
+Let us insert an identity matrix on the right hand side.
+\[
+	\mathbf{A} \vec{x} = \lambda \mathbf{I} \vec{x}
+\]
+Then let's move everything on the right hand side to the left. We have
+\[
+	\mathbf{A} \vec{x} - \lambda \mathbf{I} \vec{x} = 0
+\]
+Factoring out $\vec{x}$ we have
+\begin{align}
+	\left(\mathbf{A}  - \lambda \mathbf{I} \right)\vec{x} = 0
+\end{align}
+This is the same situation as system of homogeneous linear equation we seen before. We know for a fact that it has non trivial solution. This means that the determinant of the matrix on the left has to be 0. That means
+\[
+	\det(\mathbf{A} - \lambda \mathbf{I}) = \det \left( \begin{bmatrix}
+		6 - \lambda & 7\\
+		2 & 11 - \lambda
+	\end{bmatrix} \right) = 0
+\]
+
+For $2\times2$ we can find the determinant by hands.
+\begin{align}
+0 = \det \left( \begin{bmatrix}
+	6 - \lambda & 7\\
+	2 & 11 - \lambda
+	\end{bmatrix} \right) & = (6 - \lambda)(11-\lambda) - 14\\
+	& = 66 -17 \lambda + \lambda^2 - 14\\
+	& = \lambda^2 -17 \lambda + 52\\
+	& = (\lambda - 4)(\lambda - 13)
+\end{align}
+
+Thus 
+\begin{align}
+	\lambda \in \{4, 13\}
+\end{align}
+These are the only two values of $\lambda$ that can satisfy Equation \ref{eigenvec}. These special value of $\lambda$ are called \textbf{eigenvalues}\footnote{In general, eigenvalues do not have to be real value. It could be complex value.}. With eigenvalue we can find corresponding eigenvector easily by pluggin it back into Equation \ref{eigenvec}. Let us first use $\lambda = 4$
+
+\begin{align}
+	\begin{bmatrix}
+	6 & 7\\
+	2 & 11
+	\end{bmatrix}
+	\times
+	\begin{bmatrix}
+		x_1\\
+		x_2
+	\end{bmatrix}
+	= 4 
+		\begin{bmatrix}
+		x_1\\
+		x_2
+		\end{bmatrix}
+\end{align}
+
+Expanding it back to 2 linear equations. The first row gives
+\begin{align}
+	6 x_1 + 7 x_2 & = 4 x_1 \\
+	2 x_1 + 7 x_2 & = 0 \label{expandeigen1}
+\end{align}
+and the second row gives
+\begin{align}
+	2 x_1 + 11 x_2 &= 4 x_2 \\
+	2 x_1 + 7 x_2 & = 0 \label{expandeigen2}
+\end{align}
+You may notice that Equation \ref{expandeigen1} and Equation \ref{expandeigen2} are exactly the same equation. This is not a coincidence. If you recall back, the value of $\lambda$ was determine so that the two row are pointing in the same direction. That means we can just take one.
+
+Vector that satisfy Equation \ref{expandeigen1} is any multiple of
+\begin{align}
+	\vec{x}_{\lambda=4} = \begin{bmatrix}
+		-7\\
+		2
+	\end{bmatrix}
+\end{align}
+That means that  $(-7, 2)$ is an eigenvector corresponding to eigenvalue of $\lambda=4$.
+
+Let us find eigenvector corresponding to eigvenvalue of $\lambda=13$. The equation we get will looklike
+\begin{align}
+	6 x_1 + 7 x_2 & = 13 x_1\\
+	-7 x_1 + 7 x_2 & = 0
+\end{align}
+vector that satisfy the equation above is a multiple of
+\begin{align}
+	\vec{x}_{\lambda=13} = \begin{bmatrix}
+		1\\
+		-1
+	\end{bmatrix}
+\end{align}
+The reason for the word multiple of since the only information that matters is the direction not length. We can scale vector with any constant it will still point in the same direciton
+
+In summary, the eigenvalues and eigenvector for matrix $\mathbf{A}$ are
+\[
+	[ \lambda = 13, 	\vec{x}_{\lambda=13} = \begin{bmatrix}
+	1\\
+	-1
+	\end{bmatrix}], 
+	[ \lambda = 4, 	\vec{x}_{\lambda=13} = \begin{bmatrix}
+	-7\\
+	2
+	\end{bmatrix}], 
+\]
+
+
+So, whenever you see equation like
+\[
+	\mathbf{A} \vec{x} = k \vec{x},
+\]
+it's just an eigenvalue problem.
+
+\end{document}

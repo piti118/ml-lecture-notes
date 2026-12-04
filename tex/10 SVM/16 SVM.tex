@@ -1,0 +1,757 @@
+\documentclass[a4paper, 12pt]{article}
+
+\usepackage{fullpage}
+\usepackage[top=0.5in, bottom=1.5in, left=0.5in, right=0.5in, footskip=4em]{geometry}
+\usepackage{amsmath}
+\usepackage{fancyhdr}
+\usepackage{pgfornament}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{xspace}
+\usepackage{lastpage}
+\usepackage{multicol}
+\usepackage{blindtext}
+\usepackage{titling}
+\usepackage{standalone}
+\usepackage{pgfplots}
+\usepackage{hyperref}
+\usepackage{tkz-euclide}
+\usepackage{physics}
+\pgfplotsset{compat=1.9}
+\usetikzlibrary{calc}
+\usepackage{fp}
+\usetikzlibrary{fixedpointarithmetic}
+\usepackage{lineno}
+\usetikzlibrary{arrows.meta}
+\usetikzlibrary{quotes,angles}
+\usetikzlibrary{positioning}
+\usepackage{array}
+
+\linenumbers
+\makeatletter
+% Make a copy of macros responsible for entering display math mode
+\let\start@align@nopar\start@align
+\let\start@gather@nopar\start@gather
+\let\start@multline@nopar\start@multline
+% Add the "empty line" command to the macros
+\long\def\start@align{\par\start@align@nopar}
+\long\def\start@gather{\par\start@gather@nopar}
+\long\def\start@multline{\par\start@multline@nopar}
+\makeatother
+\setlength{\columnsep}{1cm}
+\setlength{\parskip}{0.5em}
+%opening
+
+\newcommand{\course}{Pattern Recognition}
+\title{Support Vector Machine}
+\newcommand{\weekno}{16}
+
+\newcommand{\epv}[1]{\ensuremath{\left< #1 \right>}\xspace}
+\newcommand{\variance}{\ensuremath{\text{Var}}}
+\newcommand{\eout}{\ensuremath{E_\text{out}}\xspace}
+\newcommand{\ein}{\ensuremath{E_\text{in}}\xspace}
+\newcommand{\cx}{\ensuremath{\mathcal{X}}\xspace}
+\newcommand{\cz}{\ensuremath{\mathcal{Z}}\xspace}
+\newcommand{\eoutv}{\ensuremath{\eout^\text{V}}\xspace}
+\newcommand\rtheta[2]{{#1*cos(#2)},{#1*sin(#2)}}
+\newcommand*{\vertbar}{\rule[-1ex]{0.5pt}{2.5ex}}
+\newcommand*{\horzbar}{\rule[.5ex]{2.5ex}{0.5pt}}
+\DeclareMathOperator{\cov}{Cov}
+\DeclareMathOperator{\Var}{Var}
+\DeclareMathOperator{\Ex}{E}
+\pagestyle{fancy}
+\renewcommand{\headrulewidth}{0pt}
+\lfoot{\small{\course}: Week \weekno}
+\rfoot{\small{\thetitle}}
+\rhead{}
+\cfoot{\pgfornament[height=1em, ydelta=-0.4em]{11} \thepage of \pageref{LastPage}  \pgfornament[height=1em, ydelta=-0.4em]{14}}
+
+\DeclareMathOperator{\sign}{sign}
+\newcommand{\vect}[1]{\ensuremath{\mathbf{#1}}\xspace}
+
+\tikzstyle{every picture}+=[remember picture]
+\newcommand{\bwgrid}[1]{
+	\def \aaa #1
+	
+	\foreach \y in {0,1,2} {
+		\foreach \x in {0,1,2} {
+			\pgfmathsetmacro{\clr}{\aaa[\x][\y]}
+			%\message{aaa \clr}
+			\definecolor{MyColor}{rgb}{\clr,\clr,\clr}
+			\path[fill=MyColor] (\x,\y) rectangle ++(1,1); 
+		}
+	}
+	\draw[step=1cm,very thin] (0,0) grid (3,3);	
+}
+
+
+\begin{document}
+\begin{center}
+	\textcolor{orange}{\textsc{\course}}\\
+	\huge\textbf{\textsc{\thetitle}}\\
+	\pgfornament[width=0.7\textwidth, color=white!30!black]{89}
+\end{center}
+
+
+\section*{Perceptron}
+One of the simplest way to classify data into class 1 and -1 is to use a line and see which side of line the data point is at.
+
+Let us try to write a function that determine which side of the line the data lies in. We have learned before that equation for line is just $x_2 = m x_1 + c$ but let us derive another form of a straight line using geometry. 
+
+Let $\vec{x} = [x_1, x_2, \ldots]$. Then the equation for line/plane/hyperplane is given by
+\begin{align}
+	\vec{w} \cdot \vec{x} + b = 0 \label{line}
+\end{align}
+Geometrically this means that a line is a set of points whose projection along vector $\vec{w}$ is a constant\footnote{with a factor of $|\vec{w}|$}. 
+\begin{center}
+	\begin{tikzpicture}[>=latex]
+	\begin{axis}[xmin=0, xmax=5, ymin=0, ymax=5, grid=both]
+	\coordinate (O) at (axis cs:0,0);
+	\coordinate (A) at (axis cs:2,4);
+	\coordinate (B) at (axis cs:4,1);
+	\coordinate (P) at ($(O)!(A)!(B)$);
+	\draw[-{Latex[length=5mm,width=5mm]}, red] (O) -- node[left]{$\vec{a}^{(1)}$} (A);
+	\draw[-{Latex[length=5mm,width=5mm]}, blue] (O) -- node[midway, below]{$\vec{w}$} (B);
+	%\pic["$\theta$", draw, <->, angle eccentricity=0.6, angle radius=1cm]	{angle=B--O--A};;
+	\draw[dashed] (A) -- (P) coordinate[midway](C);
+	\draw[-{Latex[length=5mm,width=5mm]}, teal] (O) -- node[midway, below]{{$\vec{a}^{(2)}$}} (C);
+	\draw[|-|, black, ultra thick] (O) -- (P) ;
+	\end{axis}
+	\end{tikzpicture}
+\end{center}
+
+As the picture above shows, all the points on the line has exactly the same projection length along $\vec{w}$. It should be noted that one line can be represented by many $\vec{w}$ and $b$. We can divide or multiply Equation \ref{line} by any constant and it still represent the same line. This means that a line is defined by $\vec{w}$ and $b$ up to a constant factor.
+
+
+This interpretation of line as set of point with constant projection allows us to decide which side of line a random point. Since the points on the line has the projection of its position vector along $\vec{w}$ equal to $-b/|\vec{w}|$, the points on the side closer to origin will have the projection shorter than $-b/|\vec{w}|$ or that means $\vec{w}\cdot\vec{x} + b < 0$ on one side.
+
+Similarly the side away from the origin will have the projection longer than $b/|\vec{w}|$. This is illustrated in the picture below.
+\begin{center}
+	\begin{tikzpicture}[>=latex]
+	\begin{axis}[xmin=0, xmax=5, ymin=0, ymax=5, grid=both]
+	\coordinate (O) at (axis cs:0,0);
+	\coordinate (A) at (axis cs:2,4);
+	\coordinate (B) at (axis cs:4,1);
+	\coordinate (D) at (axis cs:1,1); 
+	\coordinate (E) at (axis cs:4,2);
+	\coordinate (P) at ($(O)!(A)!(B)$);
+	\coordinate (Px1) at ($(O)!(D)!(B)$);
+	\coordinate (Px2) at ($(O)!(E)!(B)$);
+	\draw[dashed] (D) -- (Px1);
+	\draw[dashed] (E) -- (Px2);
+	\draw[-{Latex[length=5mm,width=5mm]}, red] (O) -- node[midway, above]{$\vec{x}^{(1)}$} (D) node[at end, above] {$\vec{w}\cdot \vec{x} + b < 0$};
+	\draw[-{Latex[length=5mm,width=5mm]}, blue] (O) -- node[midway, below]{$\vec{w}$} (B);
+	%\pic["$\theta$", draw, <->, angle eccentricity=0.6, angle radius=1cm]	{angle=B--O--A};;
+	\draw[] (A) -- (P) coordinate[midway](C) node[midway]{$\vec{w}\cdot\vec{x} + b = 0$};
+	\draw[-{Latex[length=5mm,width=5mm]}, teal] (O) -- node[near end, below]{{$\vec{x}^{(2)}$}} (E) node[at end, above] {$\vec{w}\cdot \vec{x} + b > 0$};
+	%\draw[|-|, black, ultra thick] (O) -- (P) ;
+	\end{axis}
+	\end{tikzpicture}
+\end{center}
+
+Using this fact we can build a simple classifier using a straight line. That given a $\vec{w}$ we can classify a new data point $\vec{w}$ by deciding which side it belongs to. Without loss of generality\footnote{If we want to flip the side, we just need to put a minus sign in front of both $\vec{w}$ and b.} we classify a data point using
+\begin{equation}
+	\text{Perceptron}_{\vec{w}, b}(\vec{x}) = \begin{cases}
+	+1 & \text{if } \vec{w}\cdot\vec{x} + b \ge 0 \\
+	-1 & \text{if } \vec{w}\cdot\vec{x} + b < 0
+	\end{cases}
+\end{equation}
+
+\section*{Margin}
+
+Given a set of linearly separable data points\footnote{Data points that you separate it by a line.} there are many lines that can separate the classes. All of the lines shown below have exactly the same $E_{in}$ of 0. But it seems more natural to us that the black line will perform the best out of sample.
+\begin{center}
+	 \begin{tikzpicture}[>=latex]
+ 	\begin{axis}[xmin=0, xmax=5, ymin=0, ymax=5, grid=both]
+	\addplot[only marks, red] coordinates {
+		(1,1)
+		(2,2)
+		(2,1)
+		(1,2)
+	};
+	\addplot[only marks, blue] coordinates {
+		(4,2)
+		(3,3)
+		(2,4)
+		(4,4)
+	};
+
+	\addplot[red, thick] coordinates{
+		(1,5)
+		(3,0)
+	};
+	\end{axis}
+ 	\end{tikzpicture}
+ 	\begin{tikzpicture}[>=latex]
+ 	\begin{axis}[xmin=0, xmax=5, ymin=0, ymax=5, grid=both]
+ 	\addplot[only marks, red] coordinates {
+ 		(1,1)
+ 		(2,2)
+ 		(2,1)
+ 		(1,2)
+ 	};
+ 	\addplot[only marks, blue] coordinates {
+ 		(4,2)
+ 		(3,3)
+ 		(2,4)
+ 		(4,4)
+ 	};
+ 	
+
+ 	
+ 	\addplot[blue, thick] coordinates{
+ 		(0,3.5)
+ 		(5,0)
+ 	};
+ 	\end{axis}
+ 	\end{tikzpicture}
+\end{center}
+\begin{center}
+	 	\begin{tikzpicture}[>=latex]
+ 	\begin{axis}[xmin=0, xmax=5, ymin=0, ymax=5, grid=both]
+ 	\addplot[only marks, red] coordinates {
+ 		(1,1)
+ 		(2,2)
+ 		(2,1)
+ 		(1,2)
+ 	};
+ 	\addplot[only marks, blue] coordinates {
+ 		(4,2)
+ 		(3,3)
+ 		(2,4)
+ 		(4,4)
+ 	};
+ 	
+
+ 	
+ 	\addplot[black, ultra thick] coordinates{
+ 		(0,5)
+ 		(5,0)
+ 	};
+ 	\end{axis}
+ 	\end{tikzpicture}
+\end{center}
+
+The reason why the black line seems like the best choice for us is because the ``margin'' of the black line is the greatest. The distance of the closest point to the black line is the greatest. This magin is illustrated in the figure below.
+
+\begin{center}
+	\begin{tikzpicture}[>=latex]
+	\begin{axis}[xmin=0, xmax=5, ymin=0, ymax=5, grid=both]
+	\addplot[only marks, red] coordinates {
+		(1,1)
+		(2,2)
+		(2,1)
+		(1,2)
+	};
+	\addplot[only marks, blue] coordinates {
+		(4,2)
+		(3,3)
+		(2,4)
+		(4,4)
+	};
+	
+	\addplot[black, ultra thick] coordinates{
+		(0,5)
+		(5,0)
+	};
+	
+	\addplot[black, dashed] coordinates{
+		(0,4)
+		(4,0)
+	};
+	
+	\addplot[black, dashed] coordinates{
+		(1,5)
+		(5,1)
+	};
+	\end{axis}
+	\end{tikzpicture}
+\end{center}
+
+We will learn how to find the line that has the greatest margin later. But the figure above shows us one very important thing: the line is defined by only the points on the boundary. The three red dots on the far left doesn't do anything. This implies two things $\vec{w}$ and $b$ will depends only on the boundary points. This is the most important fact about SVM and this is why it is so powerful.
+
+To see why, let us imagine that this is not 2 dimension. Let us say this is 100 dimensional data. Since our model($\vec{w}$, $b$) depends on only the boundary point. $w$ is actually not a 100 dimension parameter which will mostlikely lead to overfitting. The underlying dimension of the line is only the number of point on the boundary. 
+
+Recall when we do non-linear transformation on the data to get curvy separating region. The number of dimension grows really fast and the same goes for the complexity of the mode. But with SVM, the real underlying number of dimension is low. Overfitting with SVM would be quite difficult. We can even go to infinite dimension with this method.
+
+\section*{Computing Margin}
+
+Let us comeback to the problem of finding margin. Notice that Equation \ref{line} is equivalent to
+\begin{align}
+	\vec{w} \cdot \vec{x} + b = 0
+\end{align}
+The equation for the margin line for the left and for the right is given by 
+\begin{align}
+\vec{w} \cdot \vec{x} + b &= c \;\;\; \text{Right margin}\\
+\vec{w} \cdot \vec{x} + b &= -c \;\;\; \text{Left margin}
+\end{align}
+for some constant $c$ since it is symmetric.
+
+Recall that we have a choice on the normalization of $\vec{w}$ and $b$
+make the math easier, let us choose the normalization such that $c$ = 1. \footnote{just dividing the whole equation by $c$ and rename $\vec{w}$ and $b$}. This will make the math much easier later on.
+\begin{align}
+\vec{w} \cdot \vec{x} + b &= 1 \;\;\; \text{Right margin} \label{rightmargin}\\
+\vec{w} \cdot \vec{x} + b &= -1 \;\;\; \text{Left margin} \label{leftmargin}
+\end{align}
+
+\begin{center}
+	\begin{tikzpicture}[>=latex]
+	\begin{axis}[xmin=0, xmax=5, ymin=0, ymax=5, grid=both]
+	\addplot[only marks, red] coordinates {
+		(1,1)
+		(2,2)
+		(2,1)
+		(1,2)
+	};
+	\addplot[only marks, blue] coordinates {
+		(4,2)
+		(3,3)
+		(2,4)
+		(4,4)
+	};
+	
+	\addplot[black, ultra thick] coordinates{
+		(0,5)
+		(5,0)
+	};
+	
+	\addplot[black, dashed] coordinates{
+		(0,4)
+		(4,0)
+	};
+	
+	\addplot[black, dashed] coordinates{
+		(1,5)
+		(5,1)
+	};
+	
+	\node at (axis cs: 3.5,3.5) {$\vec{w}\cdot\vec{x}  + b = 1$};
+	\node at (axis cs: 1.5,1.5) {$\vec{w}\cdot\vec{x} + b = -1$};
+	\node at (axis cs: 2.5,2.5) {$\vec{w}\cdot\vec{x} + b = 0$};
+	\end{axis}
+	\end{tikzpicture}
+\end{center}
+
+With Equation \ref{leftmargin} and \ref{rightmargin}, we are now ready to compute the width of the margin. Consider the following figure
+
+\begin{center}
+	\begin{tikzpicture}[>=latex]
+	\begin{axis}[xmin=0, xmax=5, ymin=0, ymax=5, grid=both]
+	\addplot[only marks, red] coordinates {
+		(1,1)
+		(2,2)
+		(2,1)
+		(1,2)
+	};
+	\addplot[only marks, blue] coordinates {
+		(4,2)
+		(3,3)
+		(2,4)
+		(4,4)
+	};
+	\coordinate (xl) at (axis cs: 2,2);
+	\coordinate (xr) at (axis cs: 2,4);
+	\node[above, left, red ] at (xl) {$\vec{x}_L$};
+	\node[above, blue] at (xr) {$\vec{x}_R$};
+	\addplot[black, ultra thick] coordinates{
+		(0,5)
+		(5,0)
+	};
+	
+	\addplot[black, dashed] coordinates{
+		(0,4)
+		(4,0)
+	};
+	
+	\addplot[black, dashed] coordinates{
+		(1,5)
+		(5,1)
+	};
+	\draw[->, teal, ultra thick] (xl) -- (xr) node[near end, right] {$\vec{x}_R - \vec{x}_L$};
+	\draw[->, magenta, ultra thick] (xl) -- (axis cs: 2.7, 2.7) node[midway, below]{$\displaystyle\frac{\vec{w}}{|\vec{w}|}$};
+%	\node at (axis cs: 3.5,3.5) {$\vec{w}\cdot\vec{x} -b = 1$};
+%	\node at (axis cs: 1.5,1.5) {$\vec{w}\cdot\vec{x} -b = -1$};
+%	\node at (axis cs: 2.5,2.5) {$\vec{w}\cdot\vec{x} -b = 0$};
+	\end{axis}
+	\end{tikzpicture}
+\end{center}
+The vector $\vec{x}_R - \vec{x}_L$ points from one side of the margin to the other side of the margin. That means all we need to find the width of the margin is to project it on to unit vector along $\vec{w}$ which is $\vec{w}/|\vec{w}|$. We have
+\begin{align}
+	\text{width} &= \frac{\vec{w}}{|\vec{w}|} \cdot (\vec{x}_R - \vec{x}_L) \\
+	&= \frac{1}{|\vec{w}|} \left( \vec{w} \cdot \vec{x}_R - \vec{w} \cdot \vec{x}_L\right)
+\end{align}
+with our choice of normalization from Equation \ref{leftmargin} and \ref{rightmargin} we know that since $\vec{x}_L$ lies on the left margin, $\vec{w}\cdot\vec{x}_L + b = -1$. Similarly since $\vec{x}_R$ lies on the right margin, $\vec{w}\cdot\vec{x}_R + b = +1$. Plugging this back in we got
+\begin{align}
+	\text{width} &=  \frac{1}{|\vec{w}|} (1-b - (-1-b))\\
+	& = \frac{2}{\vec{|w|}}
+\end{align}
+This is the quantity that we want to maximize. This is equivalent to minimization of $|\vec{w}|$. And for mathematical convenient, minimize $|\vec{w}|$ is the same thing as minimization of $\frac{1}{2}|\vec{w}|^2$.
+\begin{equation}
+	\max_{\vec{w}, b} \text{width} \longrightarrow \min_{\vec{w}, b} |\vec{w}| \label{minw} \longrightarrow \min_{\vec{w}, b} \frac{1}{2}|\vec{w}|^2
+\end{equation}
+
+\section*{Constraints}
+
+Let us come back to our choice of normalization, Equation \ref{leftmargin} and \ref{rightmargin}. With linear separable data, we require that it classify every single point correctly. This means that every data point correctly. Without loss of generality, this means that
+\begin{itemize}
+	\item For data point with $y^{(i)} = +1$ we require that $\vec{w}\cdot\vec{x}^{(i)} + b > 0$ But since the point on the right margin line already have $\vec{w}\cdot\vec{x}_R + b = 1$ and all other points must go farther than that. This means that for every data point with class +1,
+	\[
+		\vec{w} \cdot \vec{x}^{(i)} + b \ge 1
+	\]
+	
+	\item Similarly for data point of class $y^{(i)} = -1$. We require that
+	\[
+		\vec{w} \cdot \vec{x}^{(i)} + b < -1
+	\]
+\end{itemize}
+
+The two inequality can be written succinctly as for every data point
+\begin{equation}
+	y^{(i)} ( \vec{w} \cdot \vec{x}^{(i)} + b ) > 1 \label{constraint}
+\end{equation}
+
+\section*{Optimization Problem}
+
+Combining what we learned in Equation \ref{minw} and \ref{constraint}. The problem of find the line with the maximum margin become
+
+\begin{equation}
+\begin{aligned}
+& \underset{\vec{w}}{\text{minimize}}
+& & \frac{1}{2}|\vec{w}|^2 \\
+& \text{subject to}
+& & y^{(i)} ( \vec{w} \cdot \vec{x}^{(i)} + b ) \ge 1 \; i = 1, \ldots, m.
+\end{aligned} \label{primalhardmargin}
+\end{equation}
+This is a contrained optimization problem, normal gradient descent wouldn't help us much here since we have a complex contraints. In fact, the number of constraints is equal to the number of data points. First we will get away with this problem by using slack variable and then we will deal with it head on since it will give us a useful insight.
+
+\section*{Slack Variable}
+So far we have dealt with linearly separable data. But more often than not we will have a non linearly separable data. That means the condition in the previous section might never be satisfies. Instead of rejecting it out right, we will introduce the penalty for not lying behind the right side of margin. It should be noted that this lying within the margin zone will also be penalized.
+
+When our model defined by $\vec{w}$ and $b$ fail the constraints this means that for that datapoint $x^{(i)}, y^{(i)}$
+\[
+	y^{(i)}(\vec{w}\cdot \vec{x}^{(i)} + b) < 1
+\]
+Let us define a positive number $\xi_i$ called slack variable. The above can be written as.
+\[
+	y^{(i)}(\vec{w}\cdot \vec{x}^{(i)} + b) = 1 - \xi_i
+\]
+We can think of $\xi_i$ as how far off this datapoint is from the correct side. But first let us rewrite the above equation
+\begin{equation}
+	\xi_i = 1-y^{(i)}(\vec{w}\cdot \vec{x}^{(i)} + b) 
+\end{equation}
+This expression is really close to what we want to penalize, the problem is that we only want to penalize only those that are on the wrong side. Those that are on the wrong side will have a positive $\xi_i$. When it is on the correct side $\xi_i$ is negative So the penalty called soft margin penalty looks like
+\begin{equation}
+	\text{Soft Margin} = \sum_i \max(0, \xi_i) 
+\end{equation}
+
+Combine this with margin size we found earlier we have our cost function
+\begin{align}
+	cost(\vec{w}, b) = \frac{1}{2}|\vec{w}|^2 + C \sum_i \max(0,1-y^{(i)}(\vec{w}\cdot \vec{x}^{(i)} + b) ) \label{softmargin}
+\end{align}
+where $C$ is a constant that tells how much we are willing to trade off between having a large margin and having some point on the wrong side of the margin. Minimizing this is not that hard but one need to be a little bit careful since the derivative is not well defined at some point.
+
+\section*{Relation to Logistic Regression and Regularization}
+
+Equation \ref{softmargin} looks awfully familiar especially the term $|\vec{w}|^2$. This is the regularization term we have seen before. Recall that when we did regularization we try to minimize the error and we penalize the complexity by $|\vec{w}|^2$ and we end up with a cost function that looks like.
+\[
+	\text{cost} = \text{Error} + \lambda \text{Complexity}
+\]
+
+Equation \ref{softmargin} is the same idea but from different view. This time we minimize the complexity while penalize the error. This leads us to exactly the same idea.
+
+In fact what we found is closely related to logistic regression. Recall the cost function for logistic regression with regularization term\footnote{Here I expand the padded feature term explictly and call $w_0$ a $b$. This so that we have the same convention.}
+\[
+	cost(\vec{w}, b) = \frac{1}{N} \sum_i \log (1 + e^{-y^{(i)} (\vec{w}\cdot\vec{x}^{(i)} + b)}) + \lambda |\vec{w}|^2
+\]
+
+Let us plot out the each of error term versus $s = y^{(i)} (\vec{w}\cdot\vec{x}^{(i)} + b)$.
+\[
+	\text{Logistic Loss}= \text{Log Loss} = \log (1+e^{-s})
+\]
+The error term for soft margin shown in Equation \ref{softmargin}.
+\[
+	 \text{Soft Margin Loss}= \text{Hinge Loss} = \max(0,1-s )	
+\]
+\begin{center}
+	\begin{tikzpicture}% coordinates
+\begin{axis}[xlabel=$s$,ylabel=cost]
+\addplot [domain=-5:4, blue, thick] {ln(1+exp(-x))};
+\addplot [red, thick]coordinates {(4,0) (1,0) (-4,5) };
+\legend{Logistic Loss, Hinge Loss}
+\end{axis}
+\end{tikzpicture}
+\end{center}
+
+We can see that the two loss function looks very close. The difference is that hinge loss doesn't penalize anything above one thus making no effort of adjusting the model to push these point any further away from the margin.
+
+\section*{Generalized Lagrange Multiplier}
+
+Lagrange multiplier we have learned so far only deal with the equality constriant. That is we can solve the problem of the form
+\begin{equation*}
+\begin{aligned}
+& \underset{\vec{x}}{\text{minimize}}
+& & f(\vec{x}) \\
+& \text{subject to}
+& & g_i(\vec{x}) = 0, \; i = 1, \ldots, m.
+\end{aligned}
+\end{equation*}
+by just using lagrange multiplie and the new objective function is called Lagragian
+\begin{equation}
+	\mathcal{L}(\vec{x}, \lambda_i) = f(\vec{x}) + \sum_i \lambda_i g_i(\vec{x})
+\end{equation}
+Then the whole thing just becomes
+\begin{equation*}
+\begin{aligned}
+& \underset{\vec{x}, \lambda_i}{\text{minimize}}
+& & L(\vec{x}, \lambda_i) \\
+\end{aligned}
+\end{equation*}
+
+One useful thing about lagrangian is that we already encode the contraints right into the Lagragian. Notice carefully that the minimization is also over $\lambda_i$. The partial derivative of $\mathcal{L}$ with respect to $\lambda$ gives us exactly the constaint.
+
+But the problem we have in \ref{primalhardmargin} force us to deal with inequality constain. The general form of this problem looks like\footnote{Read the inequality sign and whether it's minimize or maximize carefully.}\footnote{Sometime people write the constraints as $\vec{g}(\vec{x}) \succeq 0$.}
+
+\begin{equation*}
+\begin{aligned}
+& \underset{\vec{x}}{\text{minimize}}
+& & f(\vec{x}) \\
+& \text{subject to}
+& & g_i(\vec{x}) \ge 0, \; i = 1, \ldots, m. 
+\end{aligned}
+\end{equation*}
+
+The same idea that is used to give us lagrange multiplier can be used here. $g(\vec{x}) \ge 0$ defines a closed region. There are two cases on where the minimimum can occur.
+\begin{enumerate}
+	\item First the true minimum of $f$ lies inside the region $g(\vec{x}) \ge 0$. In this case, the constraint does not do anything and all we need to do is to minimize $f$. These contraints are call inactive contraints. Alternatively, we can think about this as having the same old lagrangian except that $\lambda = 0$. $\gradient{f(\vec{x})} = \lambda \gradient{g(x)}$
+	 
+	\item Second, the true minimum of $f$ lies outside the region $g(\vec{x}) \ge 0$
+	\begin{center}
+		\begin{tikzpicture}[>=latex]
+			\draw[red] (0,0) circle(2cm);
+			\node[red, right] at (2cm,0) {$g(\vec{x}) = 0$};
+			\node[red] at (0,0) {$g(\vec{x}) \ge 0$};
+			%\draw[blue] (2,2) circle(2cm);
+			\draw[fill = blue] (3,3) circle(0.2cm);
+			\node[blue, above] at(3,3) {true min $f({\vec{x}})$};
+			\coordinate (P) at (1.414, 1.414);
+			\draw[->, red] (P) -- +(-2,-2) node[midway, above, left] {$\gradient g$};
+			\draw[->, blue, ultra thick] (P) -- +(-1,-1) node[midway, below, right] {$\gradient f$};
+			
+		\end{tikzpicture}
+	\end{center}
+	In this case we say that the contrain $g(\vec{x})$ is active. Then we know that the minimum with constrain has to lies on the boundary line of $g(\vec{x}) \ge 0$ which is the line defined by $g(\vec{x}) = 0$.
+	
+	In this case we just get our same old Lagrangian. The extremum has to happen at the point where $\gradient f \parallel \gradient g$.  But, we need to be a little bit careful with the directions. Since the region is defined by $g(\vec{x}) \ge 0$ all the gradient of $g$ at the boundary will be pointing inward. Since the true minimum of $f$ lies outside of $g$ the gradient will need to be pointing away from the true minimum. So we have that $f$ must be pointing in the same direction and parallel to $g$.\footnote{Hand wavy argument here but you can think about it as that the point on the other side will give you the maximum instead.}
+	
+	This means $\gradient{f} = \lambda \gradient{g} \longrightarrow \gradient{f} - \lambda \gradient{g} = 0$ with $\lambda > 0$.
+\end{enumerate}
+
+Combining the two cases we have our lagrangian
+\begin{equation}
+	\mathcal{L}(\vec{x}, \lambda) = f(\vec{x}) - \lambda g(\vec{x})
+\end{equation}
+with $\lambda \ge 0$. The first case just put an equal sign in addition to the $>$ sign we got in the second case. Similar to the normal case that if we have more than one constraint then we just need to add up the lagrange multiplier and the function.
+
+The problem of minimize $f(\vec{x})$ subject to constraints is then turned into the problem of optimizing the lagrangian with a catch.
+\begin{itemize}
+	\item First, we want to maximize $\mathcal{L}$ over $\lambda$. It can be understand this way. We want to have as many inactive contraints as possible since that means the minimum can go even lower. This means that $\lambda=0$ would give us the best minimum. 
+	
+	But since $g(\vec{x}) > 0$ and $\lambda \ge 0$. The last term with the minus sign is always $\le 0$ so $\lambda=0$ will be the maximum of $\mathcal{L}$. \footnote{Hand-waving argument here if you need a rigorous treatment. Google Stanford CS229 SVM.}
+	\item Second, obviously we want to minimize this with respect to $\vec{x}$.
+\end{itemize}
+
+
+Let us summarize what we found. We found that 
+\begin{equation*}
+\begin{aligned}
+& \underset{\vec{x}}{\text{minimize}}
+& & f(\vec{x}) \\
+& \text{subject to}
+& & g_i(\vec{x}) \ge 0, \; i = 1, \ldots, m. 
+\end{aligned}
+\end{equation*}
+is equivalent to minimizing with respect to $\vec{x}$ and maximize with respect to $\alpha_i$ the Lagrangian given by
+\begin{equation}
+\mathcal{L}(\vec{x}, \alpha_i) = f(\vec{x}) - \sum_i\alpha_i g_i(\vec{x}) \label{genlang}
+\end{equation}
+with $\alpha_i \ge 0 \;\; \forall i$
+
+\section*{Dual Form}
+
+Our problem defined in \ref{primalhardmargin} reads 
+\begin{equation}
+\begin{aligned}
+& \underset{\vec{w}}{\text{minimize}}
+& & \frac{1}{2}|\vec{w}|^2 \\
+& \text{subject to}
+& & y^{(i)} ( \vec{w} \cdot \vec{x}^{(i)} + b ) \ge 1 \; i = 1, \ldots, m.
+\end{aligned}
+\end{equation}
+Let us first transform it to the form we know how to find Lagrangian. All we need to do is to modify the contrain so that it becomes $\ge 0$. 
+\begin{equation}
+\begin{aligned}
+& \underset{\vec{w}}{\text{minimize}}
+& & \frac{1}{2}|\vec{w}|^2 \\
+& \text{subject to}
+& & y^{(i)} ( \vec{w} \cdot \vec{x}^{(i)} + b ) - 1 \ge 0 \; i = 1, \ldots, m.
+\end{aligned}
+\end{equation}
+The equation above is called the primal form of the optimization problem.
+
+
+Comparing this with Equation \ref{genlang} 
+\begin{equation}
+	g_i(\vec{w}) = y^{(i)} ( \vec{w} \cdot \vec{x}^{(i)} + b ) - 1
+\end{equation}
+Thus the Lagrangian is given by
+\begin{align}
+	\mathcal{L}(\vec{x}, \alpha_i) = \frac{1}{2}|\vec{w}|^2 - \sum_i \alpha_i( y^{(i)} ( \vec{w} \cdot \vec{x}^{(i)} + b ) - 1) 
+\end{align}
+with $\alpha_i \ge 0 \;\; \forall i$.
+
+The minimization problem then becomes
+
+\begin{equation}
+\begin{aligned}
+& \underset{\vec{w}, b}{\text{minimize}}, \underset{\vec{\alpha_i}}{\text{maximize}} & & \frac{1}{2}|\vec{w}|^2 - \sum_i \alpha_i( y^{(i)} ( \vec{w} \cdot \vec{x}^{(i)} + b ) - 1) \\
+& \text{subject to}
+& & \alpha_i \ge 0  \; i = 1, \ldots, m.
+\end{aligned} \label{primallagrangian}
+\end{equation}
+
+Let us take derivative of the Lagrangian and set it equal to zero.
+\begin{align}
+	\partialderivative{\mathcal{L}}{w_j} = w_j - \sum_i  \alpha_iy^{(i)} x^{(i)}_j = 0
+\end{align}
+In other word,
+\begin{align}
+	\vec{w} =  \sum_i \alpha_i y^{(i)} \vec{x}^{(i)} \label{wsumx}
+\end{align}
+the vector $\vec{w}$ is just a linear combination of the features. But one should be a little bit worred here that $\vec{w}$ is a sum over all the data. The number of dimension would be large and we would definitely overfit. However, the fact that constrain is active only for the point on the boundary gives us that only those points on the boundary will have $\alpha_i \ne 0$. These data points are called \textbf{support vector}. So we are not going to overfit here.
+
+Taking derivative with respect to $b$ gives\footnote{if we use softmargin we need to modify this.}
+\begin{align}
+\partialderivative{\mathcal{L}}{b} = \sum_i  \alpha_iy^{(i)} = 0 \label{sumalphay}
+\end{align}
+
+Taking derivative with respect to $\alpha$ is a bit tricky. The derivative with respect to $\alpha_i$ is defined everywhere except for $i$ that makes $\alpha_i = 0$. So, let us take derivative with respect to $\alpha_k$ where $\alpha_k \ne 0$. These are the $\alpha_i$ that belongs to support vector that we discuss before. This means that for these $k$'s
+\begin{align}
+	y^{(k)}(\vec{w} \cdot \vec{x}^{(k)} + b) - 1 = 0 \longrightarrow b = \frac{1}{y^{(k)}}- \vec{w}\cdot{\vec{x}^{(k)}}
+\end{align}
+where $w$ can be obtained from Equation(\ref{wsumx}). Since $y^{(k)}$ can only be $\pm 1$ we can simplify it further to
+\begin{align}
+b = y^{(k)}- \vec{w}\cdot{\vec{x}^{(k)}} \label{findb}
+\end{align}
+This is good in mathematics but for practical reason we pick $k$ such that $\alpha_k$ is largest among all the $\alpha$'s.
+
+
+To get the dual form of the problem all we need to do is eliminate the primary variable $\vec{w}$ and $b$. What we are going to have is everything in terms of $\alpha_i$. Pluging $\vec{w}$ back into the original objective function gives.
+\begin{align}
+\mathcal{L} =& \frac{1}{2}\sum_i \alpha_i y^{(i)} \vec{x}^{(i)} \cdot \sum_k \alpha_k y^{(k)} \vec{x}^{(k)} - \sum_i \alpha_i( y^{(i)} ( \sum_k \alpha_k y^{(k)} \vec{x}^{(k)} \cdot \vec{x}^{(i)} + b ) - 1)\\
+=& \frac{1}{2}\sum_i \sum_k \alpha_i \alpha_k y^{(i)} y^{(k)} \vec{x}^{(i)} \cdot \vec{x}^{(k)}
+- \sum_i \sum_k \alpha_i \alpha_k y^{(i)} y^{(k)} \vec{x}^{(i)} \cdot \vec{x}^{(k)} - \sum_i \alpha_i y_i b + \sum_i \alpha_i\\
+=&  - \frac{1}{2}\sum_i \sum_k \alpha_i \alpha_k y^{(i)} y^{(k)} \vec{x}^{(i)} \cdot \vec{x}^{(k)}
+- \sum_i \alpha_i y_i b + \sum_i \alpha_i\\
+=& - \frac{1}{2}\sum_i \sum_k \alpha_i \alpha_k y^{(i)} y^{(k)} \vec{x}^{(i)} \cdot \vec{x}^{(k)}
+ + \sum_i \alpha_i \label{dualcost}
+\end{align}
+where in the last step we use Equation \ref{sumalphay}.
+
+And our classification becomes
+\begin{equation}
+	\vec{w}\cdot \vec{x}' + b \longrightarrow \sum_i \alpha_i y^{(i)} \vec{x}^{(i)} \cdot \vec{x}' + b \label{alphaclassification}
+\end{equation}
+
+So we have that our lagrangiang depends solely on the dot product between feature vector and the classification function depends solely on the dot product. This is a very important fact which allows us to do classification in infinite dimension.
+
+Let us wrap up here about what exactly we are trying to optimize. Recall that we want to maximize $\mathcal{L}$ with respect to $\alpha_i$. This means that we want to minize the negative of what we got in \ref{dualcost} subject to all the constraints we have along the way. That is
+\begin{equation}
+\begin{aligned}
+& \underset{\alpha_i}{\text{minimize}}
+& &  \frac{1}{2}\sum_i \sum_k \alpha_i \alpha_k y^{(i)} y^{(k)} \vec{x}^{(i)} \cdot \vec{x}^{(k)}
+- \sum_i \alpha_i \\
+& \text{subject to}
+& & \alpha_i \ge 0, \; i = 1, \ldots, m. \\
+& & & \sum_i \alpha_i y_i = 0
+\end{aligned} \label{svmminprob}
+\end{equation}
+This can be easily plugged in to constrained minimization routine like scipy.optimize.minimize with method SLSQP\footnote{usually people use CVXOPT.} The optimization routine will gives us back the $\alpha_i$ which we expect to find that most of them are zero. Then we compute $b$ using equation \ref{findb}. Then we are ready to classify data point using \ref{alphaclassification}.
+
+\section*{Kernel Trick}
+
+In this section we are going to exploit the fact that the final minimization problem \ref{svmminprob} and the classification rule only depends on the dot product of the datapoints.
+
+Recall what we have when we want a carved out a curved region, we transform it to higher dimesion for example\footnote{What we have done earlier has the offset 1 to it but since we separate out the offset $b$.}
+\begin{equation}
+	\phi(x_1, x_2) = [x_1, x_2, x_1^2, x_2^2, x_1 x_2]
+\end{equation}
+What we have done before is to explicitly compute the mapping and do all the classifcation base on that. The problem with this is that this size mapping grows exponentially fast so we can not use too high dimension.
+
+The very neat thing about what we found in \ref{svmminprob} is that it only depend on the dot product but not exactly the specific mapping of the variable. To see this, let
+\begin{equation}
+	k(\vec{x}, \vec{x}') = \phi(\vec{x}) \cdot \phi(\vec{x}').
+\end{equation}
+The function $k(\vec{x}, \vec{x}')$ is called the kernel. If we can show that, a function that takes two vector and returns a dot product of some mapping then that function is a kernel. For example,
+\[
+	k(\vec{u}, \vec{v}') = u_1 v_1 + u_2v_2
+\]
+is a kernel since $\phi(\vec{u})$ is just identity.
+
+Another example of kernel is
+\begin{align}
+	k(\vec{u}, \vec{v}) &=  \left( \vec{u} \cdot \vec{v} \right)^2\\
+	&= \left( \sum_i u_i v_i \right) \left( \sum_j u_j v_j \right) \\
+	&= \sum_i \sum_j (u_iu_j) (v_i v_j)\\
+	&= \sum_{i,j} (u_iu_j) (v_i v_j)
+\end{align}
+from the above we can see that the mapping(for 3 dimension) is just
+\[
+	\phi(\vec{u}) = [u_1u_1, u_1u_2, u_1u_3, u_2u_1, u_2u_2, u_2u_3, u_3u_1, u_3u_2, u_3u_3]
+\]
+This is an example of computing kernel without really having to compute the mapping. This will allow us to go to infinite dimension. 
+
+Another popular kernel is polynomial kernel defined by
+\[
+	k(\vec{u}, \vec{v}) = (\vec{u}\cdot \vec{v} + c)^d
+\]
+for some constant $c$. This function allows us to go to ${n}\choose{d}$ dimension with just $O(n)$.\footnote{If you want proof see wikipedia.}
+
+The main show case for this kernel trick is called the radial basis function(RBF)
+\begin{equation}
+	k(\vec{u}, \vec{v}) = \exp -\frac{ |\vec{u} - \vec{v}|^2}{\sigma^2}
+\end{equation}
+This of course doesn't look like a dot product of any kind. But, let's us see why this one is a kernel with 1D vector. Let's expand it and do a taylor series expansion.\footnote{Let's drop $\sigma$ here to make the calculation a bit nicer}
+\begin{align}
+k(u, v) & = \exp -\frac{ |\vec{u} - \vec{v}|^2}{\sigma^2} \\
+& = \left( \exp -u^2 \right) \left( \exp -v^2 \right) \left( \exp(-2uv) \right) \\
+& = \left( \exp -u^2 \right) \left( \exp -v^2 \right) \left( \sum_k -\frac{2^k}{k!} u^k v^k\right)\\
+& =    \sum_k -\frac{2^k}{k!} \left( u^k \exp -u^2 \right) \left(  v^k \exp -v^2 \right)
+\end{align}
+The two things in the parenthes of the last line is then the mapping from 1 to infinite dimension.
+This proof can be applied if we start with more than 1 dimension. You are welcome to do it as an exercise. The computation of this kernel is not infinite it's just the same old $O(n)$.
+
+Let us rewrite the optimization and the classification rule in terms of kernel.
+\begin{equation}
+\begin{aligned}
+& \underset{\alpha_i}{\text{minimize}}
+& &  \frac{1}{2}\sum_i \sum_k \alpha_i \alpha_k y^{(i)} y^{(k)} k(\vec{x}^{(i)},\vec{x}^{(k)})
+- \sum_i \alpha_i \\
+& \text{subject to}
+& & \alpha_i \ge 0, \; i = 1, \ldots, m. \\
+& & & \sum_i \alpha_i y_i = 0
+\end{aligned}
+\end{equation}
+and the classification rule
+\begin{equation}
+	\sum_i \alpha_i y^{(i)} k(\vec{x}^{(i)}, \vec{x}') + b
+\end{equation}
+
+One can also combine kernel trick with soft margin but it is one of those thing I wouldn't even bother to write myself. Just use a package like scikit learn. But now you understand all the parameters.
+
+
+
+
+
+
+
+\end{document}

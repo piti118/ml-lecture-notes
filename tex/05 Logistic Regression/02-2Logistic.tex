@@ -1,0 +1,227 @@
+\documentclass[a4paper, 12pt]{article}
+
+\usepackage{fullpage}
+\usepackage[top=0.5in, bottom=1.5in, left=0.5in, right=0.5in, footskip=4em]{geometry}
+\usepackage{amsmath}
+\usepackage{fancyhdr}
+\usepackage{pgfornament}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{xspace}
+\usepackage{lastpage}
+\usepackage{multicol}
+\usepackage{blindtext}
+\usepackage{titling}
+\usepackage{standalone}
+\usepackage{pgfplots}
+\usetikzlibrary{calc}
+\usepackage{lineno}
+\linenumbers
+\makeatletter
+% Make a copy of macros responsible for entering display math mode
+\let\start@align@nopar\start@align
+\let\start@gather@nopar\start@gather
+\let\start@multline@nopar\start@multline
+% Add the "empty line" command to the macros
+\long\def\start@align{\par\start@align@nopar}
+\long\def\start@gather{\par\start@gather@nopar}
+\long\def\start@multline{\par\start@multline@nopar}
+\makeatother
+\setlength{\columnsep}{1cm}
+%opening
+
+\newcommand{\course}{Pattern Recognition}
+\title{Logistic Regression}
+\newcommand{\weekno}{3}
+
+\newcommand{\epv}[1]{\ensuremath{\left< #1 \right>}\xspace}
+\newcommand{\variance}{\ensuremath{\text{Var}}}
+\newcommand{\eout}{\ensuremath{E_\text{out}}\xspace}
+\newcommand{\ein}{\ensuremath{E_\text{in}}\xspace}
+\newcommand{\cx}{\ensuremath{\mathcal{X}}\xspace}
+\newcommand{\cz}{\ensuremath{\mathcal{Z}}\xspace}
+\DeclareMathOperator{\prob}{P}
+\DeclareMathOperator{\e}{e}
+\DeclareMathOperator{\T}{T}
+
+
+\pagestyle{fancy}
+\renewcommand{\headrulewidth}{0pt}
+\lfoot{\small{\course}: Week \weekno}
+\rfoot{\small{\thetitle}}
+\rhead{}
+\cfoot{\pgfornament[height=1em, ydelta=-0.4em]{11} \thepage of \pageref{LastPage}  \pgfornament[height=1em, ydelta=-0.4em]{14}}
+
+\DeclareMathOperator{\sign}{sign}
+\newcommand{\vect}[1]{\ensuremath{\mathbf{#1}}\xspace}
+
+\tikzstyle{every picture}+=[remember picture]
+\newcommand{\bwgrid}[1]{
+	\def \aaa #1
+	
+	\foreach \y in {0,1,2} {
+		\foreach \x in {0,1,2} {
+			\pgfmathsetmacro{\clr}{\aaa[\x][\y]}
+			%\message{aaa \clr}
+			\definecolor{MyColor}{rgb}{\clr,\clr,\clr}
+			\path[fill=MyColor] (\x,\y) rectangle ++(1,1); 
+		}
+	}
+	\draw[step=1cm,very thin] (0,0) grid (3,3);	
+}
+
+
+\begin{document}
+\begin{center}
+	\textcolor{orange}{\textsc{\course}}\\
+	\huge\textbf{\textsc{\thetitle}}\\
+	\pgfornament[width=0.7\textwidth, color=white!30!black]{89}
+\end{center}
+
+\begin{multicols}{2}
+\section*{Recap}
+Last time we considered how to make a hypothesis that approximates a real value function. All we need to do is build a cost function and then minimize it. This time we are going to use the same idea for binary function.
+
+\section*{Logistic Regression}
+
+
+Suppose you have data points
+\[
+	(\vect{x}^{(1)}, y^{(1)}), (\vect{x}^{(2)}, y^{(2)}), (\vect{x}^{(3)}, y^{(3)}), \ldots (\vect{x}^{(N)}, y^{(N)})
+\]
+where $\vect{x}^{(i)}$ are feature vectors and $y^{(i)} \in \{+1,-1\}$ are the classes.
+
+Now the question is the input feature $\vect{x}$ what is the probability that this datapoint would be of class +1.
+
+
+So, the unknown target function in this case is a probability. Specifically,
+\[
+	f(\vect{x}) = \prob[y=+1| \vect{x}]
+\]
+
+The probability on the right reads: the probability that the given data point is of class +1 given that the data point has input feature vector $\vect{x}$. For example, the probability that a person would have more than 50k income given that he is age 35, working in computer industry, married and have 2 kids.
+
+Note that this also imply
+\[
+\prob[y=-1| \vect{x}] = 1-f(\vect{x})
+\]
+
+The probability is a real number between 0 and 1. We can't use linear regression for this problem since the probability ranges from +1 to -1. But the output of the linear regression is from $-\infty$ to $\infty$. 
+First attempt to fix this could be trying to take the sign of the linear combination and shift it up then scale it so it ranges from -1 to 1. The problem with this approach is that there would be no input vector taking the value in between 0 and 1; ex: 0.8.
+
+To solve this issue we need to introduce a soft threshold function. There many soft threshold function but the most popular one is called logistic function
+\[
+	\theta(s) = \frac{\e^s}{1+\e^s} = \frac{1}{\e^{-s} + 1}
+\]
+All this function does is that it convert $s$ from $-\infty$ to $\infty$ to 0 and 1 continuously. So we have a chance of making it probability. The second one is more friendly to computer round off.
+
+\begin{center}
+\includegraphics[width=0.7\linewidth]{logistic.pdf}
+\end{center}
+
+Before we go on there is once property of $\theta$ that makes this particularly useful.
+\[
+	\theta(-s) = 1 - \theta(s)
+\]
+You can verify this easily.
+
+Let us use this to make hypothesis for the probability of a data point $x$ being of class +1:
+\[
+	h_\vect{w}(\vect{x}) = \theta(\vect{w}^T \vect{x}) = \frac{\e^{\vect{w}^T \vect{x}}}{1+\e^{\vect{w}^T \vect{x}}}
+\]
+
+Here I also use $x_0 =1$ convention to get the threshold term. To interpret this quantity as conditional probability we can do
+\begin{align*}
+	\prob(y | \vect{x}) &= \begin{cases}
+	\theta(\vect{w}^T \vect{x}) & y = +1\\
+	1-\theta(\vect{w}^T \vect{x}) & y = -1
+	\end{cases}\\
+	&= \begin{cases}
+	\theta(\vect{w}^T \vect{x}) & y = +1\\
+	\theta(-\vect{w}^T \vect{x}) & y = -1
+	\end{cases}\\
+	&= \theta(y\vect{w}^T \vect{x})
+\end{align*}
+
+The last line is a very neat thing to have
+\begin{align}
+	\prob(y | \vect{x}) &= \theta(y\vect{w}^T \vect{x})
+\end{align}
+
+So, now the problem is to find \vect{w} so that our hypothesis best represents the conditional probability of the data. To do this, we need to introduce the concept of likelihood. The likelihood is just the probability that you will be given the data set you were given. Specifically,
+
+\[
+ \mathcal{L} = \prod_{i=1}^{N} \prob(y^{(i)} | \vect{x}^{(i)})
+\]
+
+If we replace the probability with the hypothesis we have 
+\[
+\mathcal{L} = \prod_{i=1}^{N} \theta(y\vect{w}^T \vect{x})
+\]
+Thus, what we need to do now is the find $\vect{w}$ that maximize the likelihood. Let me point out one important caveat. What we are trying to do here is find $\vect{w}$ such that the data points we drawn has the highest likelihood. This is NOT the same thing as what is finding $\vect{w}$ that the data points we have is most likely drawn from. The second quantity is unknown and can't really be quantified eventhough it is really what we want. But we take the first quantity as being ``good enough" for what we are trying to do.
+
+Maximizing the product is quite cumbersome. We can change the product to sum by taking the natural log. Moreover, since most package are written for minimization rather than maixmization; all we need to turn the maximization to minimization problem is just multiplying it by a minus sign. Thus maximizing the likelihood is equivalent to minimizing the following quantity:
+\begin{align}
+	\text{cost}(\vect{w}) &= -\frac{1}{N}\log\mathcal{L} \\
+	& = -\frac{1}{N}\sum_{i=1}^{N} \ln\left[\theta(y\vect{w}^T \vect{x})\right]\\
+	& = \frac{1}{N}\sum_{i=1}^{N} \ln\left[ \frac{1}{\theta(y\vect{w}^T \vect{x})}\right]\\
+	& = \frac{1}{N}\sum_{i=1}^{N} \ln\left[ 1 + e^{-y\vect{w}^T \vect{x}}\right]
+\end{align}
+
+Unlike linear regression, this cost has no closed form solution for $\nabla \text{cost} = 0$. So we need to resort to numerical methods like gradient descent we covered last time.
+
+Once you get the \vect{w} that minimize the log likelihood from gradient descent method or others. We will have a hypothesis that approximate the probability of it being class +1.
+
+\section*{Hard Threshold}
+
+What we did in the last section was all nice that we get an approximation for the target probability but this doesn't tell us whether the new input vector is of the class +1 or -1. This is easy all you need to do is making a cut off.
+\begin{align}
+	\text{class} = \begin{cases}
+		+1 & h(\vect{x}) > c\\
+		-1 & h(\vect{x}) \le c\\
+	\end{cases}
+\end{align}
+
+But, how do we pick the cut off? The answer depends on practical application. It depends on how much you are willing to tolerate false positive vs false negative.
+
+\section*{ROC Curve}
+
+When you try to make a hard threshold people usually plot false positive rate vs false negative rate for various value of cutoff. This will let you see the performance of your classifier. The fancy name for this curve is called \textit{Receiver Operating Characteristic Curve} (ROC Curve). Three is a whole family of ROC curves; each with different meaning on the axis and different names too, plus each people call it differently too.. Don't bother memorizing the name. Use common sense. The important thing is that when you see one and know what the axis means you know where a good classifier should be and where a bad classifier should be.
+
+
+For example, if we care about 
+\begin{enumerate}
+	\item Out of 1000 true positive class how many sample get classified as negative (false negative). We will call this ratio false negative rate.
+	\item Out for 200 true negative class how many sample get classified as positive (false positive). We will call this ratio false positive rate.
+\end{enumerate}
+We could plot, for each cutoff we scan over, the false positive rate versus the false negative rate. This will show us how each cut off performs. An example is shown below:
+
+\begin{tikzpicture}% coordinates
+\begin{axis}[xlabel=False Positive,ylabel=False Negative, grid=major, xmin = 0 , ymin=0]
+\addplot[color=red, mark=x] coordinates {
+	(1, 0)
+	(0.8, 0.05)
+	(0.6, 0.15) 
+	(0.4, 0.3)
+	(0.2, 0.6)
+	(0, 1)
+};
+\end{axis}
+\end{tikzpicture}
+
+From the figure, let us start out with the lower right corner where it corresponds to cutoff value of zero. At this corner we will never get any false negative since we never classify anything as negative class. The false positive is high since we classify everything as positive. As we increase the cutoff we will classify less thing as positvie and more thing as negative. This will increase false negative and decrease false positive. This will make the curve go toward the upper left. With the cut off really high, you are classifying everything as negative. You will therefore never get false positive since you never classify antying as a positive class to begin with. But you will get 100\% false negative.
+
+So if you were to as where we want to be, it is clear that it is lower left corner. This is the place where you have no false positive and no false negative.
+
+Please do not memorize which one increase, which one decrease and where is the perfect place though. You can just use common sense to figure this out from the first principle. There are many variations of ROC curve with different normalization each one will go toward different corner.
+
+For example you can plot the ratio of true positive class classified as positive class versus the ratio of true negative class classified as negative class. This will give you different kind of curve which you can also use to visualize how cutoff affect the performance of the classifier. As an exercise think about which corner a good classifier would be if we plot these two ratio.  
+
+The important thing is that when you see one and you konw what each axis represents you can figure out where the good classifer would be.
+
+
+
+\end{multicols}
+
+
+\end{document}

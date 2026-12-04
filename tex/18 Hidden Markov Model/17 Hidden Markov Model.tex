@@ -1,0 +1,213 @@
+\documentclass[a4paper, 12pt]{article}
+
+\usepackage{fullpage}
+\usepackage[top=0.5in, bottom=1.5in, left=0.5in, right=0.5in, footskip=4em]{geometry}
+\usepackage{amsmath}
+\usepackage{fancyhdr}
+\usepackage{pgfornament}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{xspace}
+\usepackage{lastpage}
+\usepackage{multicol}
+\usepackage{blindtext}
+\usepackage{titling}
+\usepackage{standalone}
+\usepackage{pgfplots}
+\usepackage{hyperref}
+\usepackage{tkz-euclide}
+\usepackage{physics}
+
+\pgfplotsset{compat=1.9}
+\usetikzlibrary{calc}
+\usepackage{fp}
+\usetikzlibrary{fixedpointarithmetic}
+\usepackage{lineno}
+\usetikzlibrary{arrows.meta}
+\usetikzlibrary{quotes,angles}
+\usetikzlibrary{positioning}
+\usetikzlibrary{graphs}
+\usetikzlibrary{graphdrawing}
+\usetikzlibrary{automata,arrows,positioning,calc}
+\usegdlibrary{layered}
+\usepackage{array}
+
+\linenumbers
+\makeatletter
+% Make a copy of macros responsible for entering display math mode
+\let\start@align@nopar\start@align
+\let\start@gather@nopar\start@gather
+\let\start@multline@nopar\start@multline
+% Add the "empty line" command to the macros
+\long\def\start@align{\par\start@align@nopar}
+\long\def\start@gather{\par\start@gather@nopar}
+\long\def\start@multline{\par\start@multline@nopar}
+\makeatother
+\setlength{\columnsep}{1cm}
+\setlength{\parskip}{0.5em}
+%opening
+
+\newcommand{\course}{Pattern Recognition}
+\title{Hidden Markov Model}
+\newcommand{\weekno}{16}
+
+\newcommand{\epv}[1]{\ensuremath{\left< #1 \right>}\xspace}
+\newcommand{\variance}{\ensuremath{\text{Var}}}
+\newcommand{\eout}{\ensuremath{E_\text{out}}\xspace}
+\newcommand{\ein}{\ensuremath{E_\text{in}}\xspace}
+\newcommand{\cx}{\ensuremath{\mathcal{X}}\xspace}
+\newcommand{\cz}{\ensuremath{\mathcal{Z}}\xspace}
+\newcommand{\eoutv}{\ensuremath{\eout^\text{V}}\xspace}
+\newcommand\rtheta[2]{{#1*cos(#2)},{#1*sin(#2)}}
+\newcommand*{\vertbar}{\rule[-1ex]{0.5pt}{2.5ex}}
+\newcommand*{\horzbar}{\rule[.5ex]{2.5ex}{0.5pt}}
+\DeclareMathOperator{\cov}{Cov}
+\DeclareMathOperator{\Var}{Var}
+\DeclareMathOperator{\Ex}{E}
+\pagestyle{fancy}
+\renewcommand{\headrulewidth}{0pt}
+\lfoot{\small{\course}: Week \weekno}
+\rfoot{\small{\thetitle}}
+\rhead{}
+\cfoot{\pgfornament[height=1em, ydelta=-0.4em]{11} \thepage of \pageref{LastPage}  \pgfornament[height=1em, ydelta=-0.4em]{14}}
+
+\DeclareMathOperator{\sign}{sign}
+\newcommand{\vect}[1]{\ensuremath{\mathbf{#1}}\xspace}
+
+\tikzstyle{every picture}+=[remember picture]
+\newcommand{\bwgrid}[1]{
+	\def \aaa #1
+	
+	\foreach \y in {0,1,2} {
+		\foreach \x in {0,1,2} {
+			\pgfmathsetmacro{\clr}{\aaa[\x][\y]}
+			%\message{aaa \clr}
+			\definecolor{MyColor}{rgb}{\clr,\clr,\clr}
+			\path[fill=MyColor] (\x,\y) rectangle ++(1,1); 
+		}
+	}
+	\draw[step=1cm,very thin] (0,0) grid (3,3);	
+}
+
+
+\begin{document}
+\begin{center}
+	\textcolor{orange}{\textsc{\course}}\\
+	\huge\textbf{\textsc{\thetitle}}\\
+	\pgfornament[width=0.7\textwidth, color=white!30!black]{89}
+\end{center}
+
+(Note to self rewrite this with lots more details)
+
+Let us consider the data such as weather report, stock market, or even speech. The information in those data is not in the value for each day itself but it is in the time order. The tools we learn so far is not very good for dealing with this kind of data. In this note we are going to learn how to model and extract information from this type of data. We will focus on the discrete time case. But the idea can be extended easily to continuous time.
+
+\section*{Notation}
+Since we are dealing with time series we will denote each observation as 
+\[
+	o_1, o_2, \ldots o_T
+\]
+For example, for weather report of $o_i$ could be whether it's hot warm or cold on that day.
+
+The set of all possible observations is $S = \{ s_1, s_2, s_3, \ldots \}$ that is $o_i \in S \;\; \forall i$. For example, for weather report $S = \{\text{hot}, \text{cold}, \text{warm}\}$. $S$ could also be a set of continuous value but the math will be a bit more complicated but the idea is the same.
+
+\section*{Identically Independent Distribution(iid)}
+
+Let us consider the simplest of all process the process in which the observation at each time $o_1, o_2, o_3, \ldots$ are independent from each other and draw from the same distribution. 
+
+The example for such problem is tossing the same unfair coins $n$ times. So, an example result would be
+\[
+	O = HHTTHHTHHHHTTTHHTT
+\]
+
+An interesing question to ask would be given all the history of coin tosses what would be the probability that the next coint will be $H$.
+
+If we assume that each coin toss are iid, then the problem is very easy. We first need to model the coin toss, let's say the probability that it will come out head is $p$ and come out tail is $1-p$ then all we need to do is to find $p$ that maximize the likelihood. 
+
+This is one of the example where things simplify nicely
+\[
+	L(p) = p^{n_H}*(1-p)^{n_T}
+\]
+take log and then differentiate and set it equal to 0 yields
+\[
+	\partialderivative{\ln L}{p} = n_H \frac{1}{p} + n_T \frac{1}{1-p} = 0
+\]
+Thus
+\begin{align}
+	\frac{n_T}{n_H} &= \frac{p-1}{p} \\
+	p & = \frac{n_H}{n_H+n_T}
+\end{align}
+which is what we would expect. We can see that this becomes just a simple optimization problem which we can throw it to gradient descent to solve it.
+
+The idea of modeling the process and trying to maximize the likelihood is the core concept of graphical machine learning. We will do a more complicated example next.
+
+\section*{Markov Process}
+
+IID process we considered in the previous section is a bit too hopeful. Let us try to do something more realistic. Let's take for example the weather prediction. The weather tomorrow should be very close to the weather today. At least they should be more or less in the same season. But it probably doesn't depend on what the weather was two days ago. So, we could model it as
+\[
+	P(o_{t+1}|o_1, \ldots o_t) = P(o_{t+1}|o_t)
+\]
+which reads the probability of whatever the weather tomorrow is going to be depends only the weather today. This will simplify the math a lot. This does not mean that the weather are going to be the same every single day, all it says is that the weather tommorow is independent of the weather two or more days ago. This is a reasonable assumption.
+
+A graph that represents this process is.
+\begin{center}
+	\begin{tikzpicture}
+		\graph [grow right sep=1cm, nodes={draw, circle}, edges=rounded corners]
+		{
+			"$o_1$" -> "$o_2$" -> "$o_3$" -> "$o_4$" -> "$o_5$"
+		};
+	\end{tikzpicture}
+\end{center}
+
+Let us assume that the weather can take on the value of \{Hot, Cold, Warm\}. Our model can be described by the transition probabilities between them.
+
+\begin{center}
+\begin{tikzpicture}[->, >=stealth', auto, semithick, node distance=5cm]
+\tikzstyle{every state}=[fill=white,draw=black,thick,text=black,scale=1]
+\node[state]    (Hot)                     {Hot};
+\node[state]    (Cold)[above right of=Hot]   {Cold};
+\node[state]    (Warm)[below right of=Hot]   {Warm};
+\path
+(Cold) edge[loop above] node{0.5} (Cold)
+(Cold) edge[bend left=10] node{0.2} (Hot)
+(Cold) edge[bend left=10] node{0.3} (Warm)
+
+(Hot) edge[loop left, above] (Hot)
+(Hot) edge[bend left=10] (Cold)
+(Hot) edge[bend left=10] (Warm)
+
+(Warm) edge[loop below, above] (Warm)
+(Warm) edge[bend left=10] (Cold)
+(Warm) edge[bend left=10] (Hot);
+\end{tikzpicture}
+\end{center}
+
+Each edge has probability associate with it(too lazy to draw them all). To read what this graph is trying to say. Consider the cold node what it says it that if today is a cold day then there is probability that the next day will be cold is 0.5 and there is a 0.3 probability that tomorrow is going to be war and 0.2 probability that the next day is going to be Hot. Given the transition probability we can easily generate the sequence and do a whole bunch probabilistic measure.
+
+But the real gist of the question is given a sequence of weather can we get all the transition probability. This goes along the same line as the iid case where all we need to do is to calculate the likelihood and optimize it. Let $a_{ij}$ be the transition from state $s_i \in S$ to state $s_j \in S$ where $S = \{\text{Hot}, \text{Cold}, \text{Warm}\}$. What we want to calculate is the likelihood of observing $o_1, o_2 \ldots, o_T$.
+\[
+	L(o_1, o_2, \ldots, o_T) =  P(o_1) \times P(o_2 | o_1) \times P(o_3 | o_2) \times \cdots \times P(o_t-1 | o_t)
+\]
+
+Taking log and differentiate we will find that this is easy
+\[
+	a_{ij} = \frac{\text{\# of times $s_i$ \to $s_j$ happens}}{\text{\# of times we move away from $s_i$}}
+\]
+
+\section*{Hidden Markov Model}
+
+Again if we consider the weather problem. The weather tommorrow doesn't really depend strongly on the weather today. What it really depend on is what season it is. So we can model this as season which has transition state between them and for each state we have have different probability for each of state to show up $b_i(j)$ is the probability taht if we are in state $s_i$ and we will observe $j$.
+
+\section*{Forward Algorithm}
+
+\section*{Viterbi Algorithm}
+
+\section*{Baum–Welch algorithm}
+
+
+
+Time Series Data is a very common.
+
+
+
+
+\end{document}

@@ -1,0 +1,696 @@
+\documentclass[a4paper, 12pt]{article}
+
+\usepackage{fullpage}
+\usepackage[top=0.5in, bottom=1.5in, left=0.5in, right=0.5in, footskip=4em]{geometry}
+\usepackage{amsmath}
+\usepackage{fancyhdr}
+\usepackage{pgfornament}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{xspace}
+\usepackage{lastpage}
+\usepackage{multicol}
+\usepackage{blindtext}
+\usepackage{titling}
+\usepackage{standalone}
+\usepackage{pgfplots}
+\usepackage{hyperref}
+\usepackage{tkz-euclide}
+\usepackage{physics}
+\pgfplotsset{compat=1.9}
+\usetikzlibrary{calc}
+\usepackage{fp}
+\usetikzlibrary{fixedpointarithmetic}
+\usepackage{lineno}
+\usetikzlibrary{arrows.meta}
+\usetikzlibrary{quotes,angles}
+\usetikzlibrary{positioning}
+\usepackage{array}
+
+\linenumbers
+\makeatletter
+% Make a copy of macros responsible for entering display math mode
+\let\start@align@nopar\start@align
+\let\start@gather@nopar\start@gather
+\let\start@multline@nopar\start@multline
+% Add the "empty line" command to the macros
+\long\def\start@align{\par\start@align@nopar}
+\long\def\start@gather{\par\start@gather@nopar}
+\long\def\start@multline{\par\start@multline@nopar}
+\makeatother
+\setlength{\columnsep}{1cm}
+%opening
+
+\newcommand{\course}{Pattern Recognition}
+\title{Dimension Reduction}
+\newcommand{\weekno}{13}
+
+\newcommand{\epv}[1]{\ensuremath{\left< #1 \right>}\xspace}
+\newcommand{\variance}{\ensuremath{\text{Var}}}
+\newcommand{\eout}{\ensuremath{E_\text{out}}\xspace}
+\newcommand{\ein}{\ensuremath{E_\text{in}}\xspace}
+\newcommand{\cx}{\ensuremath{\mathcal{X}}\xspace}
+\newcommand{\cz}{\ensuremath{\mathcal{Z}}\xspace}
+\newcommand{\eoutv}{\ensuremath{\eout^\text{V}}\xspace}
+\newcommand\rtheta[2]{{#1*cos(#2)},{#1*sin(#2)}}
+\newcommand*{\vertbar}{\rule[-1ex]{0.5pt}{2.5ex}}
+\newcommand*{\horzbar}{\rule[.5ex]{2.5ex}{0.5pt}}
+\DeclareMathOperator{\cov}{Cov}
+\DeclareMathOperator{\Var}{Var}
+\DeclareMathOperator{\Ex}{E}
+\pagestyle{fancy}
+\renewcommand{\headrulewidth}{0pt}
+\lfoot{\small{\course}: Week \weekno}
+\rfoot{\small{\thetitle}}
+\rhead{}
+\cfoot{\pgfornament[height=1em, ydelta=-0.4em]{11} \thepage of \pageref{LastPage}  \pgfornament[height=1em, ydelta=-0.4em]{14}}
+
+\DeclareMathOperator{\sign}{sign}
+\newcommand{\vect}[1]{\ensuremath{\mathbf{#1}}\xspace}
+
+\tikzstyle{every picture}+=[remember picture]
+\newcommand{\bwgrid}[1]{
+	\def \aaa #1
+	
+	\foreach \y in {0,1,2} {
+		\foreach \x in {0,1,2} {
+			\pgfmathsetmacro{\clr}{\aaa[\x][\y]}
+			%\message{aaa \clr}
+			\definecolor{MyColor}{rgb}{\clr,\clr,\clr}
+			\path[fill=MyColor] (\x,\y) rectangle ++(1,1); 
+		}
+	}
+	\draw[step=1cm,very thin] (0,0) grid (3,3);	
+}
+
+
+\begin{document}
+\begin{center}
+	\textcolor{orange}{\textsc{\course}}\\
+	\huge\textbf{\textsc{\thetitle}}\\
+	\pgfornament[width=0.7\textwidth, color=white!30!black]{89}
+\end{center}
+
+
+\section*{Principal Component Analysis(PCA)}
+
+One of a common problem we see in data analysis is the problem is too much information. For example, let us consider the problem of handwritten digit recognition. Suppose the image is $50\times50$, you will have 2500 features. But If we consider a random $50\times50$ image, most of them are going to be just random picture and not a number. So the underlying dimension is most likely less than 2500.
+
+
+Recall very first example we had with Bayes classifier. The more feature we have the exponentially more data we need to do a good fit. What we are gonna learn here is how to reduce the dimensinoality of the data.
+
+Let us consider the example of data with two features: length and shaku. The plot of the data is shown below.
+\begin{center}	
+	\begin{tikzpicture}
+	\begin{axis}[xlabel=length,ylabel=shaku, grid=both]
+	\addplot[only marks, blue] coordinates {
+		(3.00, 0.98)
+		(3.11, 0.98)
+		(3.22, 0.90)
+		(3.33, 1.01)
+		(3.44, 1.07)
+		(3.56, 1.04)
+		(3.67, 1.12)
+		(3.78, 1.15)
+		(3.89, 1.18)
+		(4.00, 1.20)
+	};
+	\end{axis}
+	\end{tikzpicture}
+\end{center}
+
+\subsection*{Normalizing Data}
+
+To make the math simpler later on, let us normalize the data such that the mean of each variable is zero. This can be done by subtract each column by its mean. The normalized data and the original data contains exactly the same information. There is no loss of information here. The plot of the data above after zero-out the mean is shown below.
+
+Some people also normalize it so that the standard deviation is one to make all feature lies on the same scale. This can be done by divide the number by the standard deviation. But we are not going to do it here.
+
+\begin{center}	
+	\begin{tikzpicture}
+	\begin{axis}[xlabel=length,ylabel=shaku, grid=both, axis x line=center, axis y line=center]
+	\addplot[only marks, blue] coordinates {
+		(-0.50, -0.09)
+		(-0.39, -0.09)
+		(-0.28, -0.16)
+		(-0.17, -0.05)
+		(-0.06, 0.01)
+		(0.06, -0.02)
+		(0.17, 0.06)
+		(0.28, 0.09)
+		(0.39, 0.12)
+		(0.50, 0.14)
+	};
+	\end{axis}
+	\end{tikzpicture}
+\end{center}
+
+As expected the shape looks the same. So far the data pipe line looks like the following.
+
+\begin{center}
+	\begin{tikzpicture}
+	\node (A) {Raw Data};
+	\node[draw, right=of A] (B) {Normalize};
+	\node[right=of B] (C) {Normalized Data};
+	\draw[->] (A) -- (B);
+	\draw[->] (B) -- (C);
+	\end{tikzpicture}
+\end{center}
+
+\subsection*{Correlation}
+
+As the plot shown, whenever the length is above the mean the shaku is also above the mean. Whenever the length is below the mean, the shaku is also below the mean. This kind of behavior is call correlated. We can define a measure for how correlated the two variables are using covariance.
+
+Let $X$ and $Y$ be two random variable(think about it as features), the covariance of variable $X$ and $Y$ is defined by
+\begin{align}
+\cov(X, Y) = \Ex[\left(X - \Ex[X] \right) \left(Y - \Ex[Y] \right) ]
+\end{align}
+where $\Ex$ is the expected value.
+
+To make sense out of this quantity. Let us consider the sign of $\left(X - \Ex[X] \right) \left(Y - \Ex[Y] \right)$. The sign of the term $\left(X - \Ex[X] \right)$ is positive for each data point which $X$ is above the mean and negative if it is below the mean. Similarily, the sign of the term $\left(Y - \Ex[Y] \right)$ measure is positive if $Y$ of that data point is above the mean and negative if it is below the mean.
+
+If for each data point, the feature $X$ and $Y$ always go above and below the mean together. Each data point will contribute positively to the $\cov(X,Y)$. Making the value of covariance really big.
+
+On the other hands, in the situation whrere for each data point when $X$ goes above the mean $Y$ always go below the mean and when $X$ goes below the mean $Y$ goes above the mean. Each data point will contribute negatively to the $\cov(X,Y)$. Making the value of covariance very negative. Such beahvior is called \textbf{anticorrelated}. Both correlated situation and anticorrelated situation indicate that there must be an underlying commonality between the two variable.
+
+If the two data goes above and below the mean, irregardless of each other. Some of data points will contribute postive and some will contribute negatively. The two will cancel out each other and make the $\cov(X,Y)$ small value. In the case where the $\cov(X,Y)$ is 0 we say that $X$ and $Y$ are independent.
+
+One useful fact of the covaraiace is the covariance of the variable against itself is the variance of that variable.
+\begin{align}
+\cov(X,X) = \Ex[\left(X - \Ex[X] \right) \left(X - \Ex[X] \right) ] =\Ex[\left(X - \Ex[X] \right)^2 ] = \Var[X]	
+\end{align}
+
+Another useful fact is what covariance looks like when $\Ex[X]=\Ex[Y]=0$.
+\begin{align}
+\cov(X, Y) = \Ex[\left(X - 0 \right) \left(Y - 0 \right) ] = \Ex[XY] \label{covnomean}
+\end{align}
+
+\subsection*{Rotated Feature}
+
+In fact the ``shaku'' is a japanese length unit.  The two varaible are essentially the same.  There are correlated. There are some noise since may be the rulers used to measure comes from two different factories. There is really 1 underlying variable, length, not 2.
+
+So our goal is to capture that underlying variable. One way to do it is just pick one variable but doing so will make you lose a bit too much information since we don't really know which ruler is the more accurate one.
+
+We can do a bit better by just consider a ``rotated variable". This concept is illustrated with the new red axis shown in the figure below\footnote{All the teal lines are supposed to be perpendicular to the blue line. Will fix this later.}.
+\begin{center}	
+	\begin{tikzpicture}[fixed point arithmetic]
+	\begin{axis}[xlabel=length,ylabel=shaku, grid=both, axis x line=center, axis y line=center,
+	xmin=-0.5, xmax=0.5, ymin=-0.3, ymax=0.3]
+	\addplot[only marks, blue] coordinates {
+		(-0.50, -0.09)
+		(-0.39, -0.09)
+		(-0.28, -0.16)
+		(-0.17, -0.05)
+		(-0.06, 0.01)
+		(0.06, -0.02)
+		(0.17, 0.06)
+		(0.28, 0.09)
+		(0.39, 0.12)
+		(0.50, 0.14)
+	};	
+	\coordinate (A) at (axis cs:1,0.303);
+	\coordinate (B) at (axis cs:-1,-0.303);
+	%fixed this later with python projection calculation
+	\draw[<->, thick, red] (A) -- (B);
+	\coordinate (P0) at (axis cs: -0.50, -0.09);
+	\draw[teal] ($(A)!(P0)!(B)$) -- (P0);
+	\coordinate (P1) at (axis cs: -0.39, -0.09);
+	\draw[teal] ($(A)!(P1)!(B)$) -- (P1);
+	\coordinate (P2) at (axis cs: -0.28, -0.16);
+	\draw[teal] ($(A)!(P2)!(B)$) -- (P2);
+	\coordinate (P3) at (axis cs: -0.17, -0.05);
+	\draw[teal] ($(A)!(P3)!(B)$) -- (P3);
+	\coordinate (P4) at (axis cs: -0.06, 0.01);
+	\draw[teal] ($(A)!(P4)!(B)$) -- (P4);
+	\coordinate (P5) at (axis cs: 0.06, -0.02);
+	\draw[teal] ($(A)!(P5)!(B)$) -- (P5);
+	\coordinate (P6) at (axis cs: 0.17, 0.06);
+	\draw[teal] ($(A)!(P6)!(B)$) -- (P6);
+	\coordinate (P7) at (axis cs: 0.28, 0.09);
+	\draw[teal] ($(A)!(P7)!(B)$) -- (P7);
+	\coordinate (P8) at (axis cs: 0.39, 0.12);
+	\draw[teal] ($(A)!(P8)!(B)$) -- (P8);
+	\coordinate (P9) at (axis cs: 0.50, 0.14);
+	\draw[teal] ($(A)!(P9)!(B)$) -- (P9);
+	\end{axis}
+	\end{tikzpicture}
+\end{center}
+
+Recall that each data point is a vector. Each component is just the projection of the vector onto each basis direction. So, to write it in a terms of new red axis all we need to find is the projection of each vector onto red axis direction. This calls for dot product. Let $\hat{e}_{1}$ be the unit vector along the new rotated red axis. Then the new rotated variable is given by
+\begin{align}
+x'_1 = \hat{e}_{1} \cdot (\text{length}, \text{shaku})  \label{rotated1}
+\end{align}
+
+For example, consider a datation whose length and shakku is given\footnote{After normalization} (-0.50, -0.09). The unit vector along red axis is\footnote{in $\hat{x}$, $\hat{y}$} given by (0.96, 0.29)\footnote{We will learn how to find this magical axis later.}. Then, the rotated variable for this data point is
+\begin{align}
+x'_1 =(0.96, 0.29) \cdot (-0.50, -0.09)  = -0.505 
+\end{align}
+This number represent the length of the projection of this data point along the red axis.
+
+This rotated is special in the sense that it captures the underlying variable. The reason is that this the rotated variable on this axis has the \textbf{highest} variance/variation. Projection of variable along other axis will not give as high variance. Almost all the variation in the data can be explained by this new rotated variable.
+
+To complete this section, if we only use one rotated variable, of course we are going to lose information. After all we went from 2 dimension to just 1 dimension. We need another axis shown in blue. The unit vector along that axis $\hat{e}_2 = [ 0.29,  -0.96]$. This axis will have less variance than the blue axis but it is necessary to completely preserve the information. One can go back and forth between the standard axis and the red-blue axis.
+\begin{center}	
+	\begin{tikzpicture}[fixed point arithmetic]
+	\begin{axis}[xlabel=length,ylabel=shaku, grid=both, axis x line=center, axis y line=center,
+	xmin=-0.5, xmax=0.5, ymin=-0.3, ymax=0.3]
+	\addplot[only marks, blue] coordinates {
+		(-0.50, -0.09)
+		(-0.39, -0.09)
+		(-0.28, -0.16)
+		(-0.17, -0.05)
+		(-0.06, 0.01)
+		(0.06, -0.02)
+		(0.17, 0.06)
+		(0.28, 0.09)
+		(0.39, 0.12)
+		(0.50, 0.14)
+	};	
+	\coordinate (A) at (axis cs:1,0.303);
+	\coordinate (B) at (axis cs:-1,-0.303);
+	\draw[red] (A) -- (B);
+	\coordinate (C) at (axis cs:1,-3.3003300330033003);
+	\coordinate (D) at (axis cs:-1,3.3003300330033003);
+	\draw[blue] (C) -- (D);
+	\end{axis}
+	\end{tikzpicture}
+\end{center}
+
+The component of the data point $(-0.50, -0.09)$ along the new blue axis is given by
+\begin{align}
+x'_2 & = \hat{e}_{2} \cdot (\text{length}, \text{shaku}) \label{rotated2}\\
+x'_2 & = (0.29,  -0.96) \cdot (-0.50, -0.09) \cdot  = -0.059
+\end{align}
+
+We can combine Equation \ref{rotated1} and \ref{rotated2} and write it in matrix form\footnote{You may notice that the matrix has nice structure. This is actually not a coincidence. It has a bunch of nice properties. It is an orthorgonal matrix.}
+\begin{align}
+\begin{bmatrix}
+x'_1\\
+x'_2
+\end{bmatrix}
+=
+\begin{bmatrix}
+\cdots \hat{e}_1^T \cdots\\
+\cdots \hat{e}_2^T \cdots
+\end{bmatrix}
+\times
+\begin{bmatrix}
+\text{length}\\
+\text{shaku}
+\end{bmatrix}
+= \begin{bmatrix}
+0.96 & 0.29 \\
+0.29 &  -0.96
+\end{bmatrix}
+\times
+\begin{bmatrix}
+\text{length}\\
+\text{shaku}
+\end{bmatrix}
+\end{align}
+
+In summary, we have learn that data is nothing but vector and we can convert one to another. Our goal is to convert it to the basis which we can rank it by the amount of variance each axis capture.
+
+\subsection*{Variance Along Axis}
+
+As we can see from the last section, there is some axis which capture the most variation in the data. Our goal now is to figure out how to find such axis from the data point. This axis is special in the sense that the projection of the data points on this axis has the most variance.
+
+So, let us write variance along an arbitary axis defined by unit vector $\hat{e}$ for datapoints $\vec{x}^{(i)}$
+\begin{align}
+\text{Variance along }\hat{e} = V(\hat{e}) =  \Ex[ \left( \vec{x} \cdot \hat{e} - \Ex[\vec{x} \cdot \hat{e}] \right)^2] \label{variancealonge}
+\end{align}
+
+Remember that since we \textbf{normalize} the data making the mean of each feature 0 in the beginning. This means
+\[
+\Ex[\vec{x} \cdot \hat{e}] = \Ex[\vec{x}]\cdot \hat{e} = \vec{0} \cdot \hat{e} = 0
+\]
+
+So, Equation \ref{variancealonge} becomes
+\begin{align}
+V(\hat{e}) = \Ex[ \left( \vec{x} \cdot \hat{e} \right)^2]
+\end{align}
+with constraint that the length of $\hat{e}$ is 1. That is
+\begin{align}
+\hat{e}\cdot\hat{e} -1 = 0
+\end{align}
+
+Using vector notation gives us a nice looking concise equation but it is kind of hard to see what is going on. So let us bring back the index sum. Let $x^{(i)}_j$ be the the $j$-th feature of the $i$-th data point. Also, let $e_j$ be the component of $\hat{e}$ along $j$-th feature axis. The two equations above becomes
+
+\begin{align}
+V(\hat{e}) = \frac{1}{M}\sum_i \left( \sum_j x^{(i)}_j e_j \right)^2 \label{cost}
+\end{align}
+where $M$ is the number of data points and the unit vector constraint becomes
+\begin{align}
+\sum_j e_j^2 - 1 = 0 \label{constraint}
+\end{align}
+Our goal is then to find all the $e_j$ that maximize Equation \ref{cost} subject to constraint indicated in \ref{constraint}
+
+\subsection*{Constrained Minimization and Lagrange Multiplier}
+
+The problem we had in Equation \ref{cost} and \ref{constraint} is called constrained minimization problem. That is we want to 
+\begin{itemize}
+	\item minimize $f(\vec{x})$
+	\item subject to $g(\vec{x}) = c$
+\end{itemize}
+
+Without the constrained all we need to do is to find $\vec{\nabla} f = 0$. This will give us $n$ equation and $n$ unknown where $n$ is the number of dimension. We can solve for this.
+
+ But with constrain we can't really do that since the minimum with the constrained may not happen at the true minimum of $f(\vec{x})$.
+
+
+To solve this kind of problem we need a tool called Lagrange multiplier. The idea comes from a simple yet powerful observation shown in the figure below\footnote{From wikipedia.\url{https://upload.wikimedia.org/wikipedia/commons/b/bf/LagrangeMultipliers2D.svg}}.
+
+\begin{center}
+\includegraphics[width=0.7\linewidth]{LagrangeMultipliers2D}
+\end{center}
+
+The important observation is that at the point of minimum $\vec{\nabla} f$ and $\vec{\nabla} g$ are parallel. The argument goes like that if they are not parallel then some perturbation of $x$ on that point will make $f$ less in one direction and more in the other direction. Meaning that, at the point of minimum,
+\begin{align}
+	\vec{\nabla} f(\vec{x}) = \lambda \vec{\nabla} g(\vec{x}) \label{lagrange}
+\end{align}
+The constant $\lambda$ is called Lagrange multiplier.
+
+Let us count the number of equation and unknowns. First the number of unknown is $n$+1. $n$ is from $\vec{x}$ and extra one from $\lambda$. Equation \ref{lagrange} contains $n$ equations; one for each dimension. The constrain then add another one. So the number of equation and unknown match which means we can solve for $\vec{x}$ and $\lambda$
+
+\subsubsection*{Example}
+
+Let us do one example. Let us try to minimize
+\begin{itemize}
+	\item $f(\vec{x}) = x^2 + 2y^2$
+	\item subject to $g(\vec{x}) = (x-2)^2 + y^2 = 3$
+\end{itemize}
+The plot of $f(\vec{x})$ (rainbow color) and the line $g(\vec{x}) = 3$(red line) is shown below.
+\begin{center}
+\includegraphics[width=0.7\linewidth]{contour}
+\end{center}
+
+So using Equation \ref{lagrange} we have
+\begin{align}
+	\vec{\nabla} f(\vec{x}) & = \lambda \vec{\nabla} g(\vec{x}) \\
+	2 x \hat{x} + 4 y \hat{y} &=  2\lambda(x-2) \hat{x} + 2\lambda y \hat{y}
+\end{align}
+
+The equation for $\hat{x}$ and $\hat{y}$ component and the constraint becomes
+\begin{align}
+	x &= \lambda(x-2) \label{eq1}\\
+	y &= \lambda y \label{eq2}\\
+	(x-2)^2 + y^2 &= 3 \label{eq3}
+\end{align}
+
+Equation \ref{eq2} implies
+\[
+	\lambda = 1 \text{ or } y=0
+\]
+Pluggin $\lambda = 1$ into Equation \ref{eq1}, we can see that $\lambda=1$ can't satisfy it. So, our answer would be $y=0$. Pluggin $y=0$ into Equation \ref{eq3} gives
+\[
+	(x-2)^2 = 3	 \to x = 2 \pm \sqrt{3}
+\]
+You could continue to find $\lambda$ but we already got what we want $x$ and $y$. So the extremum are at
+\[
+	x = 2 + \sqrt{3}, y =0 \text{ and } x = 2 - \sqrt{3}, y =0
+\]
+
+If you look at the picture we do expect 2 answers. One of them is maximum and the other is minimum.
+\begin{align}
+ x = 2 - \sqrt{3}, y =0 & \to f(\vec{x}) = 0.07\\
+ x = 2 + \sqrt{3}, y =0 & \to f(\vec{x}) = 13.9\\
+\end{align}
+
+\subsection*{Special Axis}
+
+Let us use lagrange multiplier to solve the problem at hand: Equation \ref{cost} and \ref{constraint}.
+\begin{itemize}
+	\item minimize \begin{align}
+	V(\hat{e}) = \frac{1}{M}\sum_i \left( \sum_j x^{(i)}_j e_j \right)^2
+	\end{align}
+	\item subject to
+	\begin{align}
+	g(\hat{e}) = \left(\sum_j e_j^2 \right) -1 = 0
+	\end{align}
+\end{itemize}
+	
+So all we need to do is to use lagrange multiplier. But first let us find $\nabla g$. Since this is the first time we are taking derivative with respect to vector component. Let's write it down explicitly. Let $n$ be number of dimension(number of features).
+\[
+	g(\hat{e}) = g(e_1, e_2, e_3,\ldots) = e_1^2 + e_2^2 + \ldots + e_n^2
+\]
+Writing it down this ways makes it easy to find the gradient
+\begin{align}
+	\pdv{g}{e_1} &= 2 e_1\\
+	 & \vdots \\
+	 \pdv{g}{e_n} & = 2 e_n
+\end{align}
+So we write
+\begin{align}
+	\begin{bmatrix}
+		\pdv{g}{e_1}\\
+		\pdv{g}{e_2}\\
+		\pdv{g}{e_3}\\
+		\vertbar
+	\end{bmatrix}
+	=
+	2 \begin{bmatrix}
+		e_1 \\
+		e_2 \\
+		e_3 \\
+		\vertbar
+	\end{bmatrix} \label{gradientg}
+\end{align}
+Always, when you have to take index of some crazy matrix expression and get confused just expand it and you will see what you need to do.
+
+Now let's take partial derivative of $V(\hat{e})$
+\begin{align}
+	\pdv{V(\hat{e})}{e_k} & = \frac{1}{M}\pdv{}{e_k} \sum_i \left( \sum_j x^{(i)}_j e_j \right)^2\\
+	& = \frac{1}{M}\pdv{}{e_k} \sum_i \left(x^{(i)}_1 e_1 + \ldots x^{(i)}_n e_n\right)^2 \\
+	& = \frac{1}{M}\sum_i \pdv{}{e_k} \left(x^{(i)}_1 e_1 + \ldots x^{(i)}_n e_n\right)^2 \\
+	& = \frac{1}{M}\sum_i 2 \left(x^{(i)}_1 e_1 + \ldots x^{(i)}_n e_n\right) x^{(i)}_k \\
+	& = 2\frac{1}{M} \sum_i  \sum_j x^{(i)}_j e_j x^{(i)}_k \\
+	& = 2\frac{1}{M} \sum_j  \sum_i x^{(i)}_j e_j x^{(i)}_k \;\;\;\;\; \text{note the index of the sum}\\
+	& = 2 \sum_j  \frac{\left(\sum_i x^{(i)}_j x^{(i)}_k\right)}{M} e_j
+\end{align}
+Let us pause here for a bit the last line here is much nicer if we write it in term of matrix equation
+\begin{align}
+	\begin{bmatrix}
+		\pdv{V}{e_1}\\
+		\pdv{V}{e_2}\\
+		\pdv{V}{e_3}\\
+		\vertbar
+	\end{bmatrix}
+	=
+	2\begin{bmatrix}
+		\frac{1}{M}\sum_i x^{(i)}_1 x^{(i)}_1 &  \frac{1}{M}\sum_i x^{(i)}_2 x^{(i)}_1 & \frac{1}{M}\sum_i x^{(i)}_3 x^{(i)}_1 & \horzbar \\
+		\frac{1}{M}\sum_i x^{(i)}_1 x^{(i)}_2 &  \frac{1}{M}\sum_i x^{(i)}_2 x^{(i)}_2 & \frac{1}{M}\sum_i x^{(i)}_3 x^{(i)}_2 & \horzbar \\
+		\frac{1}{M}\sum_i x^{(i)}_1 x^{(i)}_2 &  \frac{1}{M}\sum_i x^{(i)}_2 x^{(i)}_2 & \frac{1}{M}\sum_i x^{(i)}_3 x^{(i)}_2 & \horzbar \\
+		\vertbar & \vertbar & \vertbar & 
+	\end{bmatrix}
+	\begin{bmatrix}
+		e_1\\
+		e_2\\
+		e_3\\
+		\vertbar
+	\end{bmatrix}
+\end{align}
+Let's simplify the scarying looking matrix in the middle interms of expected value
+\begin{align}
+\begin{bmatrix}
+\pdv{V}{e_1}\\
+\pdv{V}{e_2}\\
+\pdv{V}{e_3}\\
+\vertbar
+\end{bmatrix}
+=
+2
+\begin{bmatrix}
+\Ex[x_1x_1] &  \Ex[x_2x_1] & \Ex[x_3x_1] & \horzbar \\
+\Ex[x_1x_2] &  \Ex[x_2x_2] & \Ex[x_3x_2] & \horzbar \\
+\Ex[x_1x_3] &  \Ex[x_1x_3] & \Ex[x_3x_3] & \horzbar \\
+\vertbar & \vertbar & \vertbar & 
+\end{bmatrix}
+\begin{bmatrix}
+e_1\\
+e_2\\
+e_3\\
+\vertbar
+\end{bmatrix}
+\end{align}
+
+The scary looking huge matrix in the middle is nothing but the covariance between feature $x_j$ and $x_j$ as in Equation \ref{covnomean}. This matrix is called \textbf{covariance matrix}. This is also why we subtract off the mean in the first place.
+
+Let us use lagrange multiplier and combine this with Equation \ref{gradientg}. We got
+\begin{align}
+\begin{bmatrix}
+\pdv{V}{e_1}\\
+\pdv{V}{e_2}\\
+\pdv{V}{e_3}\\
+\vertbar
+\end{bmatrix}
+=
+2
+\begin{bmatrix}
+\Ex[x_1x_1] &  \Ex[x_2x_1] & \Ex[x_3x_1] & \horzbar \\
+\Ex[x_1x_2] &  \Ex[x_2x_2] & \Ex[x_3x_2] & \horzbar \\
+\Ex[x_1x_3] &  \Ex[x_1x_3] & \Ex[x_3x_3] & \horzbar \\
+\vertbar & \vertbar & \vertbar & 
+\end{bmatrix}
+\begin{bmatrix}
+e_1\\
+e_2\\
+e_3\\
+\vertbar
+\end{bmatrix} & = 	\lambda \begin{bmatrix}
+\pdv{g}{e_1}\\
+\pdv{g}{e_2}\\
+\pdv{g}{e_3}\\
+\vertbar
+\end{bmatrix}
+\end{align}
+or
+\begin{align}
+\begin{bmatrix}
+\Ex[x_1x_1] &  \Ex[x_2x_1] & \Ex[x_3x_1] & \horzbar \\
+\Ex[x_1x_2] &  \Ex[x_2x_2] & \Ex[x_3x_2] & \horzbar \\
+\Ex[x_1x_3] &  \Ex[x_1x_3] & \Ex[x_3x_3] & \horzbar \\
+\vertbar & \vertbar & \vertbar & 
+\end{bmatrix}
+\begin{bmatrix}
+e_1\\
+e_2\\
+e_3\\
+\vertbar
+\end{bmatrix} & =  \lambda \begin{bmatrix}
+e_1 \\
+e_2 \\
+e_3 \\
+\vertbar
+\end{bmatrix} \label{tmp}
+\end{align}
+And this is just \textbf{eigenvalue problem} we have seen before. So, we can conclude that \textbf{eigenvector of covariance matrix} is the direction which gives the maximum variance. We can write this more succinctly using vector notation
+\begin{align}
+	\mathbf{C} \hat{e} = \lambda \hat{e}
+\end{align}
+where $\mathbf{C}$ is the covariance matrix.
+
+To recap, so far we have this.
+
+\begin{center}
+	\begin{tikzpicture}
+	\node (A) {Raw Data};
+	\node[draw, below=of A] (B) {Normalize};
+	\node[draw, below=of B] (C) {Compute Covariance Matrix};
+	\node[draw, below=of C] (D) {Find Eigenvalue and Eigenvector};
+%	\node[draw, below=of D] (E) {Rank Eigenvector by Eigenvalue};
+%	\node[draw, below=of E] (F) {Pick first few ones.};
+%	\node[draw, below=of F] (G) {Do projection on new Eigenvector};
+%	\node[draw, below=of G] (H) {Lower Dimension Data};
+%	\node[below=of H] (I) {Use for classification};
+	
+	
+	\draw[->] (A) -- (B);
+	\draw[->] (B) -- (C);
+	\draw[->] (C) -- (D);
+%	\draw[->] (D) -- (E);
+%	\draw[->] (E) -- (F);	
+%	\draw[->] (F) -- (G);
+%	\draw[->] (G) -- (H);
+%	\draw[->] (H) -- (I);
+	\end{tikzpicture}
+\end{center}
+
+
+\subsection*{Eigenvalue is the Variance along Eigenvector Direction}
+
+But as we have seen before there are many eigenvectors which one do we pick? In this section we are going to rank eigenvectors by its variance.
+
+Now that we know that $\hat{e}$ is an eigenvector of covariance matrix. Let us find the variance starting with equation \ref{cost}.
+\begin{align}
+V(\hat{e}) &= \frac{1}{M}\sum_i \left( \sum_j x^{(i)}_j e_j \right)^2\\
+& = \frac{1}{M}\sum_i  \left( \sum_j x^{(i)}_j e_j \right) \left( \sum_k x^{(i)}_k e_k \right)\\
+& = \frac{1}{M}\sum_i   \sum_j    \sum_k x^{(i)}_j e_j  x^{(i)}_k e_k \\
+& =    \sum_k \sum_j  \left( \frac{1}{M}\sum_i  x^{(i)}_j x^{(i)}_k \right) e_j  e_k
+\end{align}
+The term in the middle parenthesis is just a covariance matrix
+\begin{align}
+V(\hat{e}) & =    \sum_k \sum_j C_{jk} e_j  e_k
+\end{align}
+The sum then be comes
+\begin{align}
+	V(\hat{e}) & = \hat{e}^T \mathbf{C} \hat{e}
+\end{align}
+Since $\hat{e}$ is an eigenvector of $C$ $C \hat{e} = \lambda \hat{e}$\footnote{This lambda is a different from $\lambda$ we use in \ref{tmp} by a factor of two. I use $\lambda$ here for an eigen value since this is what we typically got from numpy.}
+
+\begin{align}
+V(\hat{e}) & = \lambda \hat{e}^T \hat{e} = \lambda
+\end{align}
+
+All these manipulation just shows that the \textbf{variance along each eigenvector axis is just the corresponding eigenvalue}. This tells us something very important. Then, after we find the eigenvector for the covariance matrix. All we need to do is rank them by corresponding eigenvalue. First few one will most likely capture almost all the variance.
+
+\begin{center}
+	\begin{tikzpicture}
+	\node (A) {Raw Data};
+	\node[draw, below=of A] (B) {Normalize};
+	\node[draw, below=of B] (C) {Compute Covariance Matrix};
+	\node[draw, below=of C] (D) {Find Eigenvalue and Eigenvector};
+	\node[draw, below=of D] (E) {Rank Eigenvector by Eigenvalue};
+	\node[draw, below=of E] (F) {Pick first few ones.};
+	%	\node[draw, below=of F] (G) {Do projection on new Eigenvector};
+	%	\node[draw, below=of G] (H) {Lower Dimension Data};
+	%	\node[below=of H] (I) {Use for classification};
+	
+	
+	\draw[->] (A) -- (B);
+	\draw[->] (B) -- (C);
+	\draw[->] (C) -- (D);
+	\draw[->] (D) -- (E);
+	\draw[->] (E) -- (F);	
+	%	\draw[->] (F) -- (G);
+	%	\draw[->] (G) -- (H);
+	%	\draw[->] (H) -- (I);
+	\end{tikzpicture}
+\end{center}
+
+\subsection*{New Variable}
+
+After we get first few eigenvectors $\{\hat{e}_1, \hat{e}_2, \ldots, \hat{e}_m\}$
+we need to use these to turn the raw data points into new data points which are the component/projection along each eigenvector direction. So that means we need to do the following transformation to the raw data.
+\[
+	\vec{x}^{(i)} \longrightarrow (\vec{x}^{(i)} \cdot \hat{e}_1, \vec{x}^{(i)} \cdot \hat{e}_2, \ldots \vec{x}^{(i)} \cdot \hat{e}_m)
+\]
+
+Then we can pass this new variable to train classifier. Note that since we do a transformation on the training data. When we want to use the classifier trained with this transformed data, we will need to do the same transformation before giving it to classifier.
+
+\subsection*{Summary}
+
+We have shown that the eigenvector of the covriance matrix are those axis are the axis in which we want to describe our data in. We can also rank each axis by its eigenvalue(which is variance). The summary of the process is shown below.
+
+\begin{center}
+	\begin{tikzpicture}
+	\node (A) {Raw Data};
+	\node[draw, below=of A] (B) {Normalize};
+	\node[draw, below=of B] (C) {Compute Covariance Matrix};
+	\node[draw, below=of C] (D) {Find Eigenvalue and Eigenvector};
+	\node[draw, below=of D] (E) {Rank Eigenvector by Eigenvalue};
+	\node[draw, below=of E] (F) {Pick first few ones.};
+	\node[draw, below=of F] (G) {Do projection on new Eigenvector};
+	\node[draw, below=of G] (H) {Lower Dimension Data};
+	\node[below=of H] (I) {Use for classification};
+	
+	
+	\draw[->] (A) -- (B);
+	\draw[->] (B) -- (C);
+	\draw[->] (C) -- (D);
+	\draw[->] (D) -- (E);
+	\draw[->] (E) -- (F);	
+	\draw[->] (F) -- (G);
+	\draw[->] (G) -- (H);
+	\draw[->] (H) -- (I);
+	\end{tikzpicture}
+\end{center}
+
+Remember that since we do a data transformation before giving it to classifier. This means that for new data, we need to do the same transformation as we did before giving it to classifier.
+
+
+
+
+
+
+
+
+\end{document}

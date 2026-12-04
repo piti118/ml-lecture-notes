@@ -1,0 +1,256 @@
+\documentclass[a4paper, 12pt]{article}
+
+\usepackage{fullpage}
+\usepackage[top=0.5in, bottom=1.5in, left=0.5in, right=0.5in, footskip=4em]{geometry}
+\usepackage{amsmath}
+\usepackage{fancyhdr}
+\usepackage{pgfornament}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{xspace}
+\usepackage{lastpage}
+\usepackage{multicol}
+\usepackage{blindtext}
+\usepackage{titling}
+\usepackage{standalone}
+\usepackage{pgfplots}
+\usepackage{hyperref}
+\usepackage{tkz-euclide}
+\usepackage{physics}
+\pgfplotsset{compat=1.9}
+\usetikzlibrary{calc}
+\usepackage{fp}
+\usetikzlibrary{fixedpointarithmetic}
+\usepackage{lineno}
+\usetikzlibrary{arrows.meta}
+\usetikzlibrary{quotes,angles}
+\usetikzlibrary{positioning}
+\usepackage{array}
+
+\linenumbers
+\makeatletter
+% Make a copy of macros responsible for entering display math mode
+\let\start@align@nopar\start@align
+\let\start@gather@nopar\start@gather
+\let\start@multline@nopar\start@multline
+% Add the "empty line" command to the macros
+\long\def\start@align{\par\start@align@nopar}
+\long\def\start@gather{\par\start@gather@nopar}
+\long\def\start@multline{\par\start@multline@nopar}
+\makeatother
+\setlength{\columnsep}{1cm}
+%opening
+
+\newcommand{\course}{Pattern Recognition}
+\title{Collaborative Filtering}
+\newcommand{\weekno}{15}
+
+\newcommand{\epv}[1]{\ensuremath{\left< #1 \right>}\xspace}
+\newcommand{\variance}{\ensuremath{\text{Var}}}
+\newcommand{\eout}{\ensuremath{E_\text{out}}\xspace}
+\newcommand{\ein}{\ensuremath{E_\text{in}}\xspace}
+\newcommand{\cx}{\ensuremath{\mathcal{X}}\xspace}
+\newcommand{\cz}{\ensuremath{\mathcal{Z}}\xspace}
+\newcommand{\eoutv}{\ensuremath{\eout^\text{V}}\xspace}
+\newcommand\rtheta[2]{{#1*cos(#2)},{#1*sin(#2)}}
+\newcommand*{\vertbar}{\rule[-1ex]{0.5pt}{2.5ex}}
+\newcommand*{\horzbar}{\rule[.5ex]{2.5ex}{0.5pt}}
+\DeclareMathOperator{\cov}{Cov}
+\DeclareMathOperator{\Var}{Var}
+\DeclareMathOperator{\Ex}{E}
+\pagestyle{fancy}
+\renewcommand{\headrulewidth}{0pt}
+\lfoot{\small{\course}: Week \weekno}
+\rfoot{\small{\thetitle}}
+\rhead{}
+\cfoot{\pgfornament[height=1em, ydelta=-0.4em]{11} \thepage of \pageref{LastPage}  \pgfornament[height=1em, ydelta=-0.4em]{14}}
+
+\DeclareMathOperator{\sign}{sign}
+\newcommand{\vect}[1]{\ensuremath{\mathbf{#1}}\xspace}
+
+\tikzstyle{every picture}+=[remember picture]
+\newcommand{\bwgrid}[1]{
+	\def \aaa #1
+	
+	\foreach \y in {0,1,2} {
+		\foreach \x in {0,1,2} {
+			\pgfmathsetmacro{\clr}{\aaa[\x][\y]}
+			%\message{aaa \clr}
+			\definecolor{MyColor}{rgb}{\clr,\clr,\clr}
+			\path[fill=MyColor] (\x,\y) rectangle ++(1,1); 
+		}
+	}
+	\draw[step=1cm,very thin] (0,0) grid (3,3);	
+}
+
+
+\begin{document}
+\begin{center}
+	\textcolor{orange}{\textsc{\course}}\\
+	\huge\textbf{\textsc{\thetitle}}\\
+	\pgfornament[width=0.7\textwidth, color=white!30!black]{89}
+\end{center}
+
+
+\section*{Problem Statement}
+
+Let us consider a restaurant rating problem. There are 4 restaurant and 3 people. Not everyone have gone through every restaurant. So the rating matrix ($T_{r, p}$) for restaurant $r$ and person $p$ will looks something like the following (The row is index by restaurant and the column represent person). The dash spot means that there is no rating for that person yet. Specifically, the rating person number 1 (p=1) gives restaurant number 2 is the number in the row number 2+1=3 and column 1+1 = 2, which is 5.
+
+\begin{align}
+	\tilde{T}_{r, p} = \begin{bmatrix}
+	5 & 2 &  5 \\
+	5 & 1 & - \\
+	- & 5 & - \\
+	- & 3 & 0 
+	\end{bmatrix} 
+\end{align}
+
+In the table above the rating of person $p=2$ for restaurant $r=1$ is not given. The goal is the use information from the rating $p=2$ gives to other restaurant and how restaurant $r=1$ is rated by others.
+
+The idea is the following, on the table above, we found that person $p=1$ and person $p=2$ rated the first restuarant very similarly. That would means that if person $p=1$ rated restaurant $r=1$ as 5. It's probably likely that person $p=2$ would rate restaurant $r=1$ the same. 
+
+\section*{Hypothesis}
+
+The justification for how this happens would be that there is an underlying attribute for the restuarant like how spicy the restaurant is and how expensive the restaurant. There is also a preference for each person like spiciness and price sensitivity of each person.
+
+This can be quantified with a vectors. For example, restaurant number the attribute for restaurant number $r$ can be written as
+\begin{align}
+\vec{\rho}^{(r)} &= [ 5, -5, -1, 10, -100 ]
+\end{align}
+and the preference for person $p$ can be written as 
+\begin{align}
+\vec{\pi}^{(p)} &= [ -1, 0, 4, 19, 20 ]
+\end{align}
+The number of parameter will define the complexity of our model. If we have to many we will overfit and if we have too little it will lead to underfitting.
+
+The guess for the restaurant rating should be some function of these two vector
+\[
+	T_{r, p} = f(\vec{\rho}^{(r)}, \vec{\pi}^{(p)})
+\]
+
+One of the choice for this function is a simple dot product.
+\[
+	T_{r, p} = \vec{\rho}_r^T \cdot \vec{\pi}_p
+\]
+
+This can be written very succintly using matrix notation
+\begin{align}
+	T =& \begin{bmatrix}
+		\vec{\rho}^{(1)} \cdot \vec{\pi}^{(1)}	& \vec{\rho}^{(1)} \cdot \vec{\pi}^{(2)} & \vec{\rho}^{(1)} \cdot \vec{\pi}^{(3)} & \cdots \\
+		\vec{\rho}^{(2)} \cdot \vec{\pi}^{(1)}	& \vec{\rho}^{(2)} \cdot \vec{\pi}^{(2)} & \vec{\rho}^{(2)} \cdot \vec{\pi}^{(3)} & \cdots \\
+		\vec{\rho}^{(3)} \cdot \vec{\pi}^{(1)}	& \vec{\rho}^{(3)} \cdot \vec{\pi}^{(2)} & \vec{\rho}^{(3)} \cdot \vec{\pi}^{(3)} & \cdots \\
+		\vdots & \vdots & \vdots & 
+	\end{bmatrix}
+	= \begin{bmatrix}
+		\horzbar & \vec{\rho}^{(1)} & \horzbar \\
+		\horzbar & \vec{\rho}^{(2)} & \horzbar \\
+		\horzbar & \vec{\rho}^{(3)} & \horzbar \\
+		& \vdots & \\
+		\horzbar & \vec{\rho}^{(r)} & \horzbar \\
+				& \vdots & 
+	\end{bmatrix}
+	\times
+	\begin{bmatrix}
+	\vertbar & \vertbar & \vertbar & \vertbar & \vertbar & \vertbar \\
+	\vec{\pi}^{(1)} & \vec{\pi}^{(2)} & \vec{\pi}^{(3)}  & \cdots & \vec{\pi}^{(p)} & \cdots \\
+	\vertbar & \vertbar & \vertbar & \vertbar & \vertbar & \vertbar \\
+	\end{bmatrix}
+	= R^T \times P
+\end{align}
+where we define the matrix $R$ to be matrix of restaurant attribute and matrix $P$ to be matrix of person perference. Where $R_{jr}$ refers to the $j$-th component of $r$ restaurant and $P_{jp}$ referes to the $j$-th component of person $p$ attribute.
+
+Then all we need to do is to give a score on how bad our guess for $R$ and $P$ is. One way to do it is to use the usual square error.
+\begin{align}
+	cost(R, P) &= \sum_{\text{ratings defined in } T}(T - R^T P)^{\hat{2}} \label{cost}
+\end{align}
+
+where the $\hat{2}$ denotes element-wise square and not matrix multiplication. Also note that the sum is the sum over all the element in $T$ in which the rating is defined. This is because we don't want to penalized the rating we haven't built just yet.
+
+However the problem is that for the data given, we have neither $R$ or $P$. To get $R$ you will need to hire a bunch of expert and to get $P$ you need to pay for survey. Both of these are expensive. All we have is a $T$.
+
+\section*{Gradient Descent Revisited}
+
+So our job is to find both $R$ and $P$. This can be done by start guess some value for $R$ and $P$ and then keep improving $R$ and $P$ based on our cost function. We can use the old trick we did before, the gradient descent. But this time it's a matrix version.
+
+Updating both $R$ and $P$ at the same time can be really hard and time consuming. The idea here to try to update $\pi_i$ one at a time to give us the best rating. Once we are done with $\pi$'s we will go that given our new $P$ we will try to find the best $r_i$ for each restaurant.
+
+This is a bit different from gradient descent we did last time in the aspect that when we try to optimize each $\pi_i$ we hold all the other number constants.
+
+Let us find the update rule for cost function defined in Equation \ref{cost}. First, to make things more clear let us expand \ref{cost}
+\begin{equation}
+	cost(\vec{\rho}^{(1)}, \vec{\rho}^{(2)}, \ldots, \vec{\pi}^{(1)}, \vec{\pi}^{(2)}, \ldots) = \sum_r \sum_p h_{rp}(T_{rp} - \vec{\rho}^{(r)}\cdot\vec{\pi}^{(p)})^2 \label{costexp}
+\end{equation}
+where
+\begin{align}
+h_{rp} = \begin{cases}
+	0 & \text{if }T_{rp} \text{ is not defined} \\
+	1 & \text{if }T_{rp} \text{ is defined}
+\end{cases}
+\end{align}
+This will simplify a lot of math.
+
+Let us say if we want to update component number $7$ of $\vec{\pi}^{(5)}$ written as $\pi^{(5)}_7$, we will treat all the other stuff as constant this bring as back to normal gradient descent rule
+\[
+	\vec{v} \leftarrow \vec{v} - \lambda\gradient_{v} f
+\]
+let us use this on equation \ref{costexp} so we need to calculate 
+\begin{align}
+	\partialderivative{cost}{\pi^{(5)}_7} & =  \partialderivative{}{\pi^{(5)}_7}\sum_r  h_{r5}(T_{r5} - \vec{\rho}^{(r)}\cdot\vec{\pi}^{(5)})^2
+\end{align}
+here we use the fact that the term in sum over $p$ will has nothing to do with $\pi^{(5)}_7$ unless $p$=5. Bringing the derivative inside we have
+\begin{align}
+\partialderivative{cost}{\pi_{5,7}} & =  - 2 \sum_r  h_{r5}(T_{r5} - \vec{\rho}^{(r)}\cdot\vec{\pi}^{(5)}) \rho^{(r)}_7
+\end{align}
+Try to convince yourself of this. This means that in general
+\begin{align}
+\partialderivative{cost}{\pi^{(p)}_j} & =  - 2 \sum_r  h_{rp}(T_{rp} - \vec{\rho}^{(r)}\cdot\vec{\pi}^{(p)}) \rho^{(r)}_j
+\end{align}
+or
+\begin{align}
+\gradient_{\vec{\pi_p}}{cost} & =  - 2 \sum_r  h_{rp}(T_{rp} - \vec{\rho}_r\cdot\vec{\pi}_p) \vec{\rho}_{r}\\
+ & =  - 2 \sum_r   R_{jr} \; h_{rp}(T_{rp} - \vec{\rho}^{(r)}\cdot\vec{\pi}^{(p)})
+\end{align}
+
+Thus the update rule for $\vec{\pi}_p$ read
+\[
+	\vec{\pi}_p \leftarrow \vec{\pi}_p + 2 \lambda \sum_r  h_{rp}(T_{rp} -  - \vec{\rho}^{(r)}\cdot\vec{\pi}^{(p)}) \vec{\rho}_{r}
+\]
+or in fancy matrix equation we have (Try to convice your self that this is the matrix equation we want)
+\begin{equation}
+	P \leftarrow P + 2 \lambda R \times \left( H\otimes (T-R^T P ) \right) \label{pupdate}
+\end{equation}
+where $H$ is the matrix for $h_{rp}$, $\otimes$ denotes element-wise multiplication.
+
+Similarly the update rule for $\vec{\rho}_r$ reads
+\[
+\vec{\rho}_r \leftarrow \vec{\rho}_r + 2 \lambda \sum_p  h_{rp}(T_{rp} -  - \vec{\rho}^{(r)}\cdot\vec{\pi}^{(p)}) \vec{\pi}^{(p)}
+\]
+or in fancy matrix equation we have
+\begin{align}
+	R \leftarrow R + 2 \lambda P \times \left( H\otimes (T-R^T P ) \right)^T \label{rupdate}
+\end{align}
+note the lack of transpose.
+
+This means that all we need to is to keep update $R$ and $P$ using Equation \ref{pupdate} and \ref{rupdate}. As we iterate through, we will get better and better $T = R^T P$.
+
+\section*{Caveat}
+
+Once we have done all the above we will find that it our model will predict rating more than 5 and negative rating which can be considered a non-sense. This is intrinsic to how the rating is calculate we are doing just a dot product. This means that the output will range from $-\infty$ to $\infty$. To fix this we need to use scale and shifted logistic function and all the update rule will need to be rederived. You will find it in your homework that the update rule for this is given by
+\begin{equation}
+	\partialderivative{c}{\pi^{(p)}_i} =
+	\sum_r 2 h_{rp} \left[ a \cdot \frac{1}{1 + e^{ -\vec{\rho}^{(r)} \cdot \vec{\pi}^{(p)} } }  + d - T_{rp} \right] \cdot \frac{ a e^{ -\vec{\rho}^{(r)} \cdot \vec{\pi}^{(p)}} }{\left( 1 + e^{ -\vec{\rho}^{(r)} \cdot \vec{\pi}^{(p)}} \right)^2} \rho^{(r)}_i
+\end{equation}
+and
+\begin{equation}
+	\partialderivative{c}{\rho^{(r)}_i} =
+	\sum_p 2 h_{rp} \left[ a \cdot \frac{1}{1 + e^{ -\vec{\rho}^{(r)} \cdot \vec{\pi}^{(p)} } }  + d - T_{rp} \right] \cdot \frac{ a e^{ -\vec{\rho}^{(r)} \cdot \vec{\pi}^{(p)}} }{\left( 1 + e^{ -\vec{\rho}^{(r)} \cdot \vec{\pi}^{(p)}} \right)^2} \pi^{(p)}_i
+\end{equation}
+
+%
+%\section*{New Rating}
+%
+%In the exercise you will see that training the whole thing takes a really long time. This shouldn't be done every single time a new rating is recieved or new peron registered. It should be done only on interval basis. There are a bunch of trick that can make the update a little bit less computationally expensive.
+%
+%One way to do it 
+
+\end{document}

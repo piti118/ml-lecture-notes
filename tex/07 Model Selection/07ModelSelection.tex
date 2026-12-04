@@ -1,0 +1,182 @@
+\documentclass[a4paper, 12pt]{article}
+
+\usepackage{fullpage}
+\usepackage[top=0.5in, bottom=1.5in, left=0.5in, right=0.5in, footskip=4em]{geometry}
+\usepackage{amsmath}
+\usepackage{fancyhdr}
+\usepackage{pgfornament}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{xspace}
+\usepackage{lastpage}
+\usepackage{multicol}
+\usepackage{blindtext}
+\usepackage{titling}
+\usepackage{standalone}
+\usepackage{pgfplots}
+\usetikzlibrary{calc}
+\usepackage{lineno}
+\linenumbers
+\makeatletter
+% Make a copy of macros responsible for entering display math mode
+\let\start@align@nopar\start@align
+\let\start@gather@nopar\start@gather
+\let\start@multline@nopar\start@multline
+% Add the "empty line" command to the macros
+\long\def\start@align{\par\start@align@nopar}
+\long\def\start@gather{\par\start@gather@nopar}
+\long\def\start@multline{\par\start@multline@nopar}
+\makeatother
+\setlength{\columnsep}{1cm}
+%opening
+
+\newcommand{\course}{Pattern Recognition}
+\title{Model Selection}
+\newcommand{\weekno}{5}
+
+\newcommand{\epv}[1]{\ensuremath{\left< #1 \right>}\xspace}
+\newcommand{\variance}{\ensuremath{\text{Var}}}
+\newcommand{\eout}{\ensuremath{E_\text{out}}\xspace}
+\newcommand{\ein}{\ensuremath{E_\text{in}}\xspace}
+\newcommand{\cx}{\ensuremath{\mathcal{X}}\xspace}
+\newcommand{\cz}{\ensuremath{\mathcal{Z}}\xspace}
+\newcommand{\eoutv}{\ensuremath{\eout^\text{V}}\xspace}
+
+
+
+\pagestyle{fancy}
+\renewcommand{\headrulewidth}{0pt}
+\lfoot{\small{\course}: Week \weekno}
+\rfoot{\small{\thetitle}}
+\rhead{}
+\cfoot{\pgfornament[height=1em, ydelta=-0.4em]{11} \thepage of \pageref{LastPage}  \pgfornament[height=1em, ydelta=-0.4em]{14}}
+
+\DeclareMathOperator{\sign}{sign}
+\newcommand{\vect}[1]{\ensuremath{\mathbf{#1}}\xspace}
+
+\tikzstyle{every picture}+=[remember picture]
+\newcommand{\bwgrid}[1]{
+	\def \aaa #1
+	
+	\foreach \y in {0,1,2} {
+		\foreach \x in {0,1,2} {
+			\pgfmathsetmacro{\clr}{\aaa[\x][\y]}
+			%\message{aaa \clr}
+			\definecolor{MyColor}{rgb}{\clr,\clr,\clr}
+			\path[fill=MyColor] (\x,\y) rectangle ++(1,1); 
+		}
+	}
+	\draw[step=1cm,very thin] (0,0) grid (3,3);	
+}
+
+
+\begin{document}
+\begin{center}
+	\textcolor{orange}{\textsc{\course}}\\
+	\huge\textbf{\textsc{\thetitle}}\\
+	\pgfornament[width=0.7\textwidth, color=white!30!black]{89}
+\end{center}
+
+\begin{multicols}{2}
+
+\section*{Validation}
+
+Last time we learned about overfitting. We did the exercise to show that we shouldn't use sixth-order polynomial to fit something that looks like parabola we will get a really low in sample error but we will get a high out of sample error. Last time we learn how to use regularization to alleviate this problem.
+
+We are going to do something more general this time. But before we do that let us draw a graph of \ein and \ein as we increase the degree of the polynomial/features:
+
+\begin{tikzpicture}
+\begin{axis}[
+xlabel=Polynomial Degree,
+ylabel=Error,
+xmin = 1,
+xmax = 6,
+ymin = 0,
+ymax = 3,
+axis lines = middle,
+ticks=none]
+\addplot[color=blue, domain=1:6, thick ] {
+	 exp(0.2*(x-3)^2) -0.5
+};
+\addplot[color=red,domain=1:6, thick] {
+	3.5*exp(-x)
+};
+\legend{\eout, \ein}
+\end{axis}
+\end{tikzpicture}
+
+Let us understand this graph. First, at low polynomial degree you fit will be terrible giving you high \ein and you will do equally bad for \eout. This is like trying to fit a straight line through a parabola it wouldn't fit well in the training sample but it will also do badly out of sample. This is called underfitting.
+
+On the other end of the plot, as you model gets complicated your \ein will be low since you have more than enough parameter to fit anything you want in side the training sample. However, you can't expect this to do too well out of sample since you are using a too complicated model. This end is called overfitting.
+
+In between, there has to be somewhere that is just right. The question for this week is how to we pick the just-right degree of polynomial. Or more generally, how do we pick the right amount of complexity for our model. At one end, the simpler model will give you bad \ein and bad \eout. The other end will give you good \ein but still bad \eout.
+
+We want to find this ``Just Right'' complexity. By now you should realize that what we really after is not \ein even though we optimize it to get the hypothesis. What we are really after is \eout: the out of sample error. We want our hypothesis to do best out of sample: we want the best \eout.
+
+For example, let us consider a linear regression problem. We don't know the true complexity of the model so we are trying to pick the best hypothesis from the following hypothesis: (This is just the simplest example. Make sure you understand it enough to generalize it higher dimension)
+
+\begin{align}
+	h_1(x) &= \vec{w} \cdot [1, x]\\
+	h_2(x) &= \vec{w} \cdot [1, x, x^2]\\
+	h_3(x) &= \vec{w} \cdot [1, x, x^2, x^3]\\
+	&\vdots \nonumber\\
+	h_n(x) &= \vec{w} \cdot [1, x, x^2, x^3, \ldots, x^n]
+\end{align} 
+
+Picking these hypothesis base on \ein would be a terrible idea since we will just ended up picking the over fitted one. Instead, we want to select among the above hypothesis the one that would give us the lowest \eout. But, the trouble is that we never know \eout until we use it in real application. All we have at hand is just the training sample.
+
+We could fix this problem by splitting the training sample we have into two sets(we will make more split later on)
+\begin{enumerate}
+	\item Training set.
+	\item Validation set.
+\end{enumerate}
+The \textit{training set} will be use to get the weight for each $h_i$. The learning algorithm for each model will never know of any sample in ``validation set''. This should make ``validation set'' a good proxy to measure the true \eout. After we get each $h_i$ we measure the error on the \textit{validation set}. We denote this error on the validation set \eoutv then we will select the one that give us the best \eoutv. An example is shown below:
+\begin{center}
+\begin{tabular}{|c|c|}
+	\hline Model & \eoutv \\ 
+	\hline $h_1$ & 0.2 \\ 
+	\hline $h_2$ & 0.1 \\ 
+	\hline $h_3$ & 0.05 \\ 
+	\hline $h_4$ & 0.07 \\ 
+	\hline $h_5$ & 0.2 \\ 
+	\hline $h_6$ & 0.3 \\ 
+	\hline 
+\end{tabular} 
+\end{center}
+From the above table we will then use $h_3$ as our hypothesis since it give us the lowest value for \eoutv.
+
+The logic the above methodology can be summarize as the following
+\begin{itemize}
+	\item Since we know that could overfit the data, \ein is not a reliable proxy for the true \eout. Selecting the best model from \ein would be like fooling ourself.
+	\item To get a reliable proxy for \ein. We split the data into two sets. Once is use in training and the other is validation set.
+	\item We train the hypothesis for various models using only the training set. The learning algorithm never seen the test data during the training. This should make \eoutv a good proxy for \eout.
+	\item We select among them the one that give us the best \eoutv.
+\end{itemize}
+
+This is all good except that we have to report how well our model is expected to work in real world application. Even though \eoutv is a good proxy for \eout. But we already use it to pick the best model. So reporting \eoutv to our customer how well our model work will bias us toward the lower value. This is not a good idea.
+
+We can fix this using a similar approach. Just make more split in the training sample. We need one to train. We need one to pick the model. We need another one to measure the performance of the model we select. So we need to split the training sample into three set
+\begin{enumerate}
+	\item Training set. To train hypothesis. Typically 60\%.
+	\item Validation set. To select the model. Typically 20\%.
+	\item Test set. To measure the performance. Typically 20\%.
+\end{enumerate}
+The percentage given at the end is just a guide line there is really no reason why you shouldn't change that to fit your purpose.
+\section*{General Idea}
+
+The idea we discussed in the previous section go way beyond just picking the just-right degree of polynomial.
+
+The same idea can be used to select the cutoff for Logistic regression. Just try them all and pick the one that give the lowest \eoutv
+
+The same idea can be used to select the right amount of regularization parameter. Again, just try them all and select the one with the lowest \eoutv.
+
+The same idea can be used to select the right amount of feature. Too much information is really not a good thing.
+
+We will also learn later that for some model like Neural Network the complexity is can be adjusted and to pick the right complexity, we can use validation technique to do it too.
+
+
+
+\end{multicols}
+
+
+\end{document}

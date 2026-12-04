@@ -1,0 +1,202 @@
+\documentclass[a4paper, 12pt]{article}
+
+\usepackage{fullpage}
+\usepackage[top=0.5in, bottom=1.5in, left=0.5in, right=0.5in, footskip=4em]{geometry}
+\usepackage{amsmath}
+\usepackage{fancyhdr}
+\usepackage{pgfornament}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{xspace}
+\usepackage{lastpage}
+\usepackage{multicol}
+\usepackage{blindtext}
+\usepackage{titling}
+\usepackage{standalone}
+
+\usetikzlibrary{calc}
+\usepackage{lineno}
+\linenumbers
+\makeatletter
+% Make a copy of macros responsible for entering display math mode
+\let\start@align@nopar\start@align
+\let\start@gather@nopar\start@gather
+\let\start@multline@nopar\start@multline
+% Add the "empty line" command to the macros
+\long\def\start@align{\par\start@align@nopar}
+\long\def\start@gather{\par\start@gather@nopar}
+\long\def\start@multline{\par\start@multline@nopar}
+\makeatother
+\setlength{\columnsep}{1cm}
+%opening
+
+\newcommand{\course}{Pattern Recognition}
+\title{Gradient Descent and Linear Regression}
+\newcommand{\weekno}{3}
+
+\newcommand{\epv}[1]{\ensuremath{\left< #1 \right>}\xspace}
+\newcommand{\variance}{\ensuremath{\text{Var}}}
+\newcommand{\eout}{\ensuremath{E_\text{out}}\xspace}
+\newcommand{\ein}{\ensuremath{E_\text{in}}\xspace}
+\newcommand{\cx}{\ensuremath{\mathcal{X}}\xspace}
+\newcommand{\cz}{\ensuremath{\mathcal{Z}}\xspace}
+
+
+
+
+\pagestyle{fancy}
+\renewcommand{\headrulewidth}{0pt}
+\lfoot{\small{\course}: Week \weekno}
+\rfoot{\small{\thetitle}}
+\rhead{}
+\cfoot{\pgfornament[height=1em, ydelta=-0.4em]{11} \thepage of \pageref{LastPage}  \pgfornament[height=1em, ydelta=-0.4em]{14}}
+
+\DeclareMathOperator{\sign}{sign}
+\newcommand{\vect}[1]{\ensuremath{\mathbf{#1}}\xspace}
+
+\tikzstyle{every picture}+=[remember picture]
+\newcommand{\bwgrid}[1]{
+	\def \aaa #1
+	
+	\foreach \y in {0,1,2} {
+		\foreach \x in {0,1,2} {
+			\pgfmathsetmacro{\clr}{\aaa[\x][\y]}
+			%\message{aaa \clr}
+			\definecolor{MyColor}{rgb}{\clr,\clr,\clr}
+			\path[fill=MyColor] (\x,\y) rectangle ++(1,1); 
+		}
+	}
+	\draw[step=1cm,very thin] (0,0) grid (3,3);	
+}
+
+
+\begin{document}
+\begin{center}
+	\textcolor{orange}{\textsc{\course}}\\
+	\huge\textbf{\textsc{\thetitle}}\\
+	\pgfornament[width=0.7\textwidth, color=white!30!black]{89}
+\end{center}
+
+\begin{multicols}{2}
+\section*{Notation}
+
+We will be using a lot of index in this lecture so let me spell it out for you. We need two indices: one for telling us which data points and the other for telling which feature I'm talking about. The data points will be denote with upper index in parenthesis. Specifically $\vect{x}^{(1)}$ means the vector feature of the first data point, $\vec{x}^{(2)}$ means the feature vector of the second data point and so on. If I want to refer to specific feature I'll be using the lower index. Specifically, $x_1^{(2)}$ means the first feature of the second data point.
+
+In summary, $x_j^{(i)}$ is the $j$-th feature of the $i$-th data point.
+
+\section*{Linear Regression}
+
+Suppose you have the following dataset of the price of a condo and the area. See exercise.
+
+It's clear that you can predict the value of the new data point by just fitting a straight line to the dataset then use the straight line to predict the price of the new condo.
+
+This can be done simply by finding the line that minimize the sum of the distance between the point and the line squared. 
+
+\begin{align*}
+	\text{cost}(h_{\vect{w}}) = \frac{1}{2N}\sum_{i=1}^{N} \left[ h_\vect{w}\left(\vect{x}^{(i)}\right) - y^{(i)} \right]^2
+\end{align*}
+where
+\begin{align*}
+	h_\vect{w}(\vect{x}) = \vect{w}^T \vect{x}
+\end{align*}
+
+To understand this expression, first, the cost is a function of our hypothesis $h_\vect{w}$(line) which is our guess of the true model. More specifically, since the hypothesis is parametrize by the weight the cost function is just a function of weights, \vect{w}.  Each hypothesis/line has associated cost and we construct the cost function such that the ``best" line is the line that minimize this cost function. Try drawing a few lines and you will see this align with our rough idea of ``best" line. The factor of $\frac{1}{2N}$ is just a constant convention; you can ignore it.
+
+The main ingredient is the expression inside the sum over all the data points: each term inside the sum over the data points is the difference between the predicted from our hypothesis($h_\vect{w}(\vect{x}^{(i)})$) value and the true value $y^{(i)}$. Then we square it so that the negative contribution doesn't cancel with positive contribution. The higher the value the further away the line from the point.
+
+The hypothesis, $h_\vect{w}(\vect{x})$, is simply just the linear combination of feature vector,$\vect{x}$. Note also that here we use the convention that $x_0=1$. This represents a straight line in 2D and a plane in 3D and hyper plane in higher dimensional data similar to the perceptron. Each $\vect{w}$ corresponds to each line.
+
+So all we need to do now is to find $\vect{w}$ that minimize the cost function. There is actually a closed form for the solution which is more efficient that what we are going to do here. Those of you taking numerical method before ``should" be able to derive the formula from first principle but in this class we are going to use (less efficient) gradient descent to do it.
+
+\section*{Gradient Descent}
+
+So we have reduced the problem for fitting a line to the problem of just finding parameters,\vect{w}, that minimize the cost function. This is a very common task in pattern recognition. We need to pick the best hypothesis,$g$, from hypothesis set $\mathcal{H}$. The ``best" one has to be special in some way: it has to minimize something.
+
+The gradient descent algorithm is the following:
+\begin{enumerate}
+	\item Start at some location.
+	\item Look around and walk in the direction which decrease the function the most. This happens to be the gradient, $-\vect{\nabla}{f}$
+	\begin{align}
+		\vect{w}^\prime = \vect{w} + \text{step size}\times\left( \frac{-\vect{\nabla}{f}}{\|\vect{\nabla}f\|}\right)
+		\label{eq:gds1}
+	\end{align}
+	You may be confused with the gradient. The cost function depends only on the weight, the gradient that we are trying to find is of those derivative with respect to each $w_i$.
+	\item Keep doing the above until all direction around you only make the function value greater.
+\end{enumerate}
+
+See the board for 2D example.
+
+There is a question of what we should pick for the step size. We need two things.
+\begin{itemize}
+	\item We want the step size to be large when we are far away from the minimum. This way we can get the minimum quicker.
+	\item We want the step size to be small when we are closed to the minimum. This way we won't step over the minimum and we got a good accuracy.
+\end{itemize}
+
+This is sort of recursive question since we want a function that sort of know where the minimum is to pick the value. However, this is actually an easy thing to do: $\|\vect{\nabla}f\|$ does what we need. Near the minimum gradient is small(zero small). So we can establish that $\text{step size} \propto  \|\vect{\nabla}f\|$. In other words,
+\[
+	\text{step size} = \eta  \|\vect{\nabla}f\|,
+\]
+
+where $\eta$ is called the learning rate does exactly what we need. The learning rate is typically less than one: 0.01 is a common value. If we plug this into Equation \ref{eq:gds1}, we get a very nice equation:
+
+\begin{align}
+\vect{w}^\prime = \vect{w} -\eta\vect{\nabla}{f}
+\end{align}
+
+Let me summarize what to do for gradient descent:
+\begin{enumerate}
+	\item Start with some \vect{w}
+	\item Update \vect{w} with
+	\begin{align}
+		\vect{w}^\prime = \vect{w} -\eta\vect{\nabla}{f}
+		\label{eq:gds2}
+	\end{align}
+	Or simultaneously update
+	\begin{align}
+	w_i^\prime = w_i -\eta \frac{\partial}{\partial w_i} f
+	\label{eq:gds2}
+	\end{align}
+	
+	
+	It is important to note that the gradient must be computed with old $\vect{w}$
+	\item Stop when the the $\vect{\nabla}{f}$ is low
+\end{enumerate}
+
+This algorithm will be used a lot in this course. You should write your own for once then for the rest just use the package to do this for you. It is simple but the bad news is that this method is susceptible to local minima. This is something to keep in mind when you apply gradient descent to real world application. Fortunately, for the problem of linear regression we are dealing with, the cost function is convex function which guarantees that there is no local minima. 
+
+One can play with the learning rate to get a reasonably fast and accurate convergence. High $\eta$ is susceptible to going over the minima and may not even converge, but if it does, it will converge very fast. Low $\eta$ is less susceptible to divergent but it converge slowly. Typical value used is 0.1, 0.01 etc. 
+
+
+\section*{Linear Regression II}
+
+Now we are equipped with the tools necessary to find the best line to fit it. Let me remind you that this not usually not the way people normally do linear regression but it is a very nice illustration for gradient descent.
+
+So, we need to use Equation \ref{eq:gds2} to update our weight at each iteration. We need to compute the gradient. We have two choice of doing this: numerically or analytically. For this problem, it is easy enough to do it analytically. So, let us do it.
+
+\begin{align}
+\vect{\nabla} \text{cost} & =  \vect{\nabla} \frac{1}{2N}\sum_{i=1}^{N} \left[ h_\vect{w}\left(\vect{x}^{(i)}\right) - y^{(i)} \right]^2 \nonumber \\
+= &  \frac{1}{2N}\sum_{i=1}^{N} \vect{\nabla} \left[ h_\vect{w}\left(\vect{x}^{(i)}\right) - y^{(i)} \right]^2 \nonumber\\
+= &\frac{1}{N}\sum_{i=1}^{N}\left[ h_\vect{w}\left(\vect{x}^{(i)}\right) - y^{(i)} \right] \times \vect{\nabla} h_\vect{w}\left(\vect{x}^{(i)}\right)  \nonumber \\
+= &\frac{1}{N}\sum_{i=1}^{N}\left[ h_\vect{w}\left(\vect{x}^{(i)}\right) - y^{(i)} \right] \times \vect{x}^{(i)}
+\end{align} 
+
+The notation may look a bit confusing putting so let me put back in the index for the gradient explicitly
+\begin{align}
+\frac{\partial}{\partial w_j} \text{cost} = \frac{1}{N}\sum_{i=1}^{N}\left[ h_\vect{w}\left(\vect{x}^{(i)}\right) - y^{(i)} \right] \times x_j^{(i)}
+\end{align}
+
+Thus, the update formula for the \vect{w} is
+
+\begin{align}
+ w_j^\prime = w_j - \eta \frac{\partial}{\partial w_j} \text{cost}
+\end{align}
+
+Let me repeat again that the gradient must be evaluated at old weight. This means that you should not overwrite \vect{w} while computing the gradient. 
+
+\section*{Take Home Lessons}
+For this lesson I need you to get the big picture. The fact that you define some sort of cost function such that the minimization of the cost function will give you the hypothesis. Plus, the problem of minimization can be solved with gradient descent algorithm. You will be doing this over and over in this course: build a cost function and minimize it.
+
+\end{multicols}
+
+
+\end{document}

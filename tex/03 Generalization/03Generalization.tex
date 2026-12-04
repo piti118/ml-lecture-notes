@@ -1,0 +1,259 @@
+\documentclass[a4paper, 12pt]{article}
+
+\usepackage{fullpage}
+\usepackage[top=0.5in, bottom=1.5in, left=0.5in, right=0.5in, footskip=4em]{geometry}
+\usepackage{amsmath}
+\usepackage{fancyhdr}
+\usepackage{pgfornament}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{xspace}
+\usepackage{lastpage}
+\usepackage{multicol}
+\usepackage{blindtext}
+\usepackage{titling}
+\usepackage{standalone}
+
+\usetikzlibrary{calc}
+\usepackage{lineno}
+\linenumbers
+\makeatletter
+% Make a copy of macros responsible for entering display math mode
+\let\start@align@nopar\start@align
+\let\start@gather@nopar\start@gather
+\let\start@multline@nopar\start@multline
+% Add the "empty line" command to the macros
+\long\def\start@align{\par\start@align@nopar}
+\long\def\start@gather{\par\start@gather@nopar}
+\long\def\start@multline{\par\start@multline@nopar}
+\makeatother
+\setlength{\columnsep}{1cm}
+%opening
+
+\newcommand{\course}{Pattern Recognition}
+\title{Generalization and Cost Function}
+\newcommand{\weekno}{2}
+
+\newcommand{\epv}[1]{\ensuremath{\left< #1 \right>}\xspace}
+\newcommand{\variance}{\ensuremath{\text{Var}}}
+\newcommand{\eout}{\ensuremath{E_\text{out}}\xspace}
+\newcommand{\ein}{\ensuremath{E_\text{in}}\xspace}
+\newcommand{\cx}{\ensuremath{\mathcal{X}}\xspace}
+\newcommand{\cz}{\ensuremath{\mathcal{Z}}\xspace}
+
+
+
+
+\pagestyle{fancy}
+\renewcommand{\headrulewidth}{0pt}
+\lfoot{\small{\course}: Week \weekno}
+\rfoot{\small{\thetitle}}
+\rhead{}
+\cfoot{\pgfornament[height=1em, ydelta=-0.4em]{11} \thepage of \pageref{LastPage}  \pgfornament[height=1em, ydelta=-0.4em]{14}}
+
+\DeclareMathOperator{\sign}{sign}
+\newcommand{\vect}[1]{\ensuremath{\mathbf{#1}}\xspace}
+
+\tikzstyle{every picture}+=[remember picture]
+\newcommand{\bwgrid}[1]{
+	\def \aaa #1
+	
+	\foreach \y in {0,1,2} {
+		\foreach \x in {0,1,2} {
+			\pgfmathsetmacro{\clr}{\aaa[\x][\y]}
+			%\message{aaa \clr}
+			\definecolor{MyColor}{rgb}{\clr,\clr,\clr}
+			\path[fill=MyColor] (\x,\y) rectangle ++(1,1); 
+		}
+	}
+	\draw[step=1cm,very thin] (0,0) grid (3,3);	
+}
+
+
+\begin{document}
+\begin{center}
+	\textcolor{orange}{\textsc{\course}}\\
+	\huge\textbf{\textsc{\thetitle}}\\
+	\pgfornament[width=0.7\textwidth, color=white!30!black]{89}
+\end{center}
+
+\begin{multicols}{2}
+
+\section*{Intuition from Last Exercise}
+\begin{itemize}
+	\item Perceptron is just having a straight line and assign everything above to one.
+	 class and everything below to another class.
+	\item The math is simple $h(x) = \sign(\vect{w}^T\vect{x})$. Don't forget to pad the \vect{x}.
+	\item The line is defined by the relation $\vect{w}^T\vect{x} = 0$. What do you expect the boundary that separate positive and negative, it must be zero.
+	\item The learning algorithm is there to pick the ``best" line.
+	\item The more training data you have the more chance that your \eout will match \ein. We hope that our hypothesis will ``generalize" $\ein = \eout$.
+	\item The less complicated your model is the more chance that your \eout will match \ein. Intuitively, the less complicate your model is the chance is that you will actually learn instead of memorizing.
+	\item However this doesn't tell you that \eout will be low. It just says that \ein and \eout will be close. That is they can both be terrible but they are closely terrible..
+\end{itemize}
+
+\section*{Feasibility of Learning}
+
+Learning is trying to find out the target function. The only information we have at the hand is the training data. 
+
+Consider the following puzzle.
+
+\includestandalone[width=\linewidth]{puzzle}
+
+It is impossible to say what is the value for
+\begin{center}
+\begin{tikzpicture}
+	\bwgrid{{{{1,0,0},{0,1,0},{0,0,1}}}}
+\end{tikzpicture}
+\end{center}
+\begin{itemize}
+	\item One could say it is +1 if the lower left corner is white and -1 otherwise.
+	\item One could say it is +1 if there exist a symmetry axis and -1 otherwise. 
+\end{itemize}
+
+Which one is right? Both perform perfectly on the training dataset. The real world problem is not on the training dataset. It is how your hypothesis will perform \textit{out of sample}
+
+Is it possible for us to learn? Short answer is yes. The long answer is Probably Approximately yes. (This is a real mathematical term).
+
+\section*{\ein, \eout, Generalization}
+
+To know exactly what we mean by learning, we need to understand the concept of \textit{Generalization}. Generalization is all about how the \textit{in sample} error compare to the \textit{out of sample} error. We define the term error quite simply as the fraction of sample we got wrong. The in sample error is calculated by taking the ratio of the number of sample we got wrong class for it and the total number of sample
+\begin{align}
+	\ein = \frac{\text{\# of training sample we misclassify}}{\text{Total \# of training sample}}
+\end{align}
+The out of sample is defined similarly.
+\begin{align}
+\eout = P(h(x) \ne f(x)) 
+\end{align}
+This \eout is an unknown quantity signifying the probability that the hypothesis($h$) will not match the real target function($f$) in real world.
+
+It is very important that you understand the different the two. Exercise 1 should give you a very good idea of the difference between the two.
+
+When we got our hypothesis from the learning algorithm, we hope for two things
+\begin{itemize}
+	\item \ein is low. This means that our hypothesis performs well at least in the training sample.
+	\item The hypothesis will generalize $\ein \approx \eout$. That it will continue to perform well \textit{out of sample}.
+\end{itemize}
+
+Can you tell me what to do so that the chance that \ein and \eout match is higher?
+
+Remember when we do pattern recognition we only use \ein as a guideline. \eout is the real thing we are trying to make it low.
+
+\section*{Non Linear Transformation}
+
+Enough for the theory, now let us go back to practical stuff.
+
+Not all target function is linearly separable. But we can sort of making it more linearly separable by doing a non-linear transformation.
+\includestandalone[width=\linewidth]{nonlineartransform}
+
+For example, in the figure above, the \cx space on the left is not linearly separable. But, looking at it, we can see that ok the classes has something to do with the distance from teh origin. So, transforming $(x_1, x_2)$ to \cz space might be a good idea. We can do this by just using $Q:\cx \to \cz$:
+\begin{align}
+Q(\vect{x}) = 
+\begin{bmatrix}
+x_1^2 \\
+x_2^2\\
+\end{bmatrix}
+\end{align}
+
+After we transform our data from \cx space to \cz space it is clear that we can just use linear perceptron to separate the two.
+
+Your homework is to design a program that does this (and plot it out). This is an excellent programming exercise.
+
+\section*{Noisy Target}
+
+In all of the application, your target function is not even deterministic. The same input vector may give you different output. For example, consider the credit card application, someone with the same salary, same sex, same debt and same number of dependent my have entirely different credit behavior.
+
+The target function that we talk about is really target probability (density). The target probability is also a conditional one: $P(y|\vect{x})$. This reads the probability that the object of input vector \vect{x} will be of class $y$. Or concretely the probability that a customer with \vect{x}(salary, debt) would be good customer(y=+1).
+
+An example of noisy target function is shown below
+\begin{center}
+\includegraphics[width=0.7\linewidth]{noisy.pdf}
+\end{center}
+\section*{Pocket Algorithm}
+
+So far we have learn Perceptron Learning Algorithm which deals with linearly separable data.
+
+If we apply Perceptron Learning Algorithm to non-linearly separable data. The algorithm will not stop. (Why?)
+
+We can modify this very simply by just keeping(pocketing) the one with the best error rate as we go. Then we stop after number of iteration and return the best one we found so far.
+
+See exercise.
+
+\section*{Cost Function}
+
+In pocket algorithm, we choose the hypothesis with the lowest \ein defined as the fraction of training data we misclassify.
+
+Of course, the final hypothesis must have something special. But, you may ask is this \ein really the thing we want to minimize?
+
+The true answer is depends on the application.
+
+Let us consider the a fingerprint algorithm.
+
+It takes your fingerprints and it tells whether the customer is in the database or not.
+
+There are two customers for this a supermarket and CIA.
+
+\subsection*{Supermarket}
+
+The supermarket use fingerprint identification to give discount to loyal customer. There are 4 things that can happen.
+\begin{enumerate}
+	\item A customer \vect{x} is in the database and the fingerprint algorithm say that \vect{x} is in the database.
+	\item \vect{x} is \textbf{not} in the database but the fingerprint says that \vect[x} is in the database. This situation is called \emph{false positive}. But such situation is not so bad for the supermarket. They just have to give a discount to another customer. No big deal.
+	\item \vect{x} is in the database but the fingerprint says that \vect{x} is not in the database. This is called \emph{false negative}. For supermarket, this is quite a big deal since you will embarass a loyal customer. We really do not want this to happen. So we would penalize this by a lot.
+	\item \vect{x} is \textbf{not} in the database and the fingerprint algorithm rejects \vect{x}. This is good. It does what it is supposed to do.
+\end{enumerate}
+
+Given the above requirement that we really don't want false negative. Intuitively, if you make your algorithm very strict, you will get less false positive but you will get more false positive vice versa. It is clear from the requirement that the false negative and false positive should not be penalized as equal. The false negative should be penalize a lot more. So once could construct a cost function that looks like the following:\\
+
+\begin{tabular}{|c|c|c|}
+	\hline  & Accept & Reject \\ 
+	\hline In the DB & 0 & 1000 \\ 
+	\hline Not in the DB & 10 & 0 \\ 
+	\hline 
+\end{tabular}\\
+\vspace{0cm}\\
+This table can be translated to the the formula
+
+\begin{align*}
+	E(h) = &\frac{1}{N}(1000 \times \text{\# of false negative}\\
+		& + 10 \times \text{\# of false positive})
+\end{align*}
+
+If we minimize this cost function, will will get $\approx$ the thing we want.
+
+Note that given a fixed training data, the cost function is a function of hypothesis. Each hypothesis will give you different amount of false negative an false postive.
+
+\subsection*{CIA}
+
+Now let us consider the same fingerprint application for CIA agents.
+
+When the fingerprint does the right thing. Good, we like it. But, the real deal is when it misclassify. There are two ways to misclassify:
+\begin{enumerate}
+	\item False negative. \vect{x} is a CIA agents. He tries to log into his computer using fingerprint. The algorithm denies him. No big deal. He will just try again and if after 10th try it doesn't work he can just go ask IT dept to fix it.
+	\item False positive. \vect{x} is not a secret CIA agent but a spy. If the system let the spy in, tons of information will leak and that is super bad for the CIA.
+\end{enumerate}
+
+Given the above requirement, we really should want to penalize false negative heavily. One may come up with a cost function that looks something like:\\
+
+\begin{tabular}{|c|c|c|}
+	\hline  & Accept & Reject \\ 
+	\hline In the DB & 0 & 1 \\ 
+	\hline Not in the DB & 1000 & 0 \\ 
+	\hline 
+\end{tabular}\\
+
+which translate to 
+
+
+\begin{align*}
+	E(h) = &\frac{1}{N}(1 \times \text{\# of false negative}\\
+	& + 1000 \times \text{\# of false positive})
+\end{align*}
+
+\subsection*{Take Home Lesson}
+
+Cost function is something to minimize to get what you want so make one up to do what you need to do.
+
+Next week we are going to learning to tell computer to minimize the cost function.
+
+\end{multicols}
+\end{document}

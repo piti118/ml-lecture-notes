@@ -1,0 +1,159 @@
+\documentclass[a4paper, 12pt]{article}
+
+\usepackage{fullpage}
+\usepackage[top=0.5in, bottom=1.5in, left=0.5in, right=0.5in, footskip=4em]{geometry}
+\usepackage{amsmath}
+\usepackage{fancyhdr}
+\usepackage{pgfornament}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{xspace}
+\usepackage{lastpage}
+\usepackage{multicol}
+\usepackage{blindtext}
+\usepackage{titling}
+\usepackage{standalone}
+
+\usetikzlibrary{calc}
+\usepackage{lineno}
+\linenumbers
+\makeatletter
+% Make a copy of macros responsible for entering display math mode
+\let\start@align@nopar\start@align
+\let\start@gather@nopar\start@gather
+\let\start@multline@nopar\start@multline
+% Add the "empty line" command to the macros
+\long\def\start@align{\par\start@align@nopar}
+\long\def\start@gather{\par\start@gather@nopar}
+\long\def\start@multline{\par\start@multline@nopar}
+\makeatother
+\setlength{\columnsep}{1cm}
+%opening
+
+\newcommand{\course}{Pattern Recognition}
+\title{Overfitting and Regularization}
+\newcommand{\weekno}{4}
+
+\newcommand{\epv}[1]{\ensuremath{\left< #1 \right>}\xspace}
+\newcommand{\variance}{\ensuremath{\text{Var}}}
+\newcommand{\eout}{\ensuremath{E_\text{out}}\xspace}
+\newcommand{\ein}{\ensuremath{E_\text{in}}\xspace}
+\newcommand{\cx}{\ensuremath{\mathcal{X}}\xspace}
+\newcommand{\cz}{\ensuremath{\mathcal{Z}}\xspace}
+
+
+
+
+\pagestyle{fancy}
+\renewcommand{\headrulewidth}{0pt}
+\lfoot{\small{\course}: Week \weekno}
+\rfoot{\small{\thetitle}}
+\rhead{}
+\cfoot{\pgfornament[height=1em, ydelta=-0.4em]{11} \thepage of \pageref{LastPage}  \pgfornament[height=1em, ydelta=-0.4em]{14}}
+
+\DeclareMathOperator{\sign}{sign}
+\newcommand{\vect}[1]{\ensuremath{\mathbf{#1}}\xspace}
+
+\tikzstyle{every picture}+=[remember picture]
+\newcommand{\bwgrid}[1]{
+	\def \aaa #1
+	
+	\foreach \y in {0,1,2} {
+		\foreach \x in {0,1,2} {
+			\pgfmathsetmacro{\clr}{\aaa[\x][\y]}
+			%\message{aaa \clr}
+			\definecolor{MyColor}{rgb}{\clr,\clr,\clr}
+			\path[fill=MyColor] (\x,\y) rectangle ++(1,1); 
+		}
+	}
+	\draw[step=1cm,very thin] (0,0) grid (3,3);	
+}
+
+
+\begin{document}
+\begin{center}
+	\textcolor{orange}{\textsc{\course}}\\
+	\huge\textbf{\textsc{\thetitle}}\\
+	\pgfornament[width=0.7\textwidth, color=white!30!black]{89}
+\end{center}
+
+\begin{center}
+	\textit{Don't try too hard.}
+
+\end{center}
+\begin{multicols}{2}
+\section*{Executive Summary}
+
+Don't try to hard to approximate the target function. Trying hard will make \ein really low but \eout will be terrible.
+
+\section*{Overfitting}
+Consider the following problem: we have the following data set which I generated from parabola with some noises.
+
+\includegraphics[width=\linewidth]{justdata.pdf}
+
+Now, we will try three things
+\begin{enumerate}
+	\item Not trying much. First we will try to fit it with a straight line $\vec{w}\cdot[1, x]$
+	\item Trying just right. We will try to fit it with a parabola $\vec{w}\cdot[1, x, x^2]$
+	\item Trying too hard. Fit it with a sixth order polynomial. $\vec{w}\cdot[1, x, x^2, x^3, x^4, x^5, x^6]$
+\end{enumerate}
+
+Trying to fit it with a straight line is of course a terrible idea. It gives you a terrible cost and the line doesn't really approximate the training dataset. We call this situation underfitting. An analogy would be that you don't study at all for the exam so you do terrible on practice test and you will most likely do terrible on the real test too.
+\begin{center}
+\includegraphics[width=\linewidth]{underfit.pdf}
+\end{center}
+
+Now we are trying just about right. The cost function is good eventhough not perfect. The model looks simple enough that it should generalize out of sample. An analogy would be you actually try to do the practice exam to learn the material. You are not trying to get the perfect score on the practice test. Then you will probably do similarly well on the exam.
+\begin{center}
+\includegraphics[width=\linewidth]{justright.pdf}
+\end{center}
+
+Using the sixth order polynomial is most likely overkill. You may thing that it couldn't hurt. But it actually does. If you look the the plot, you can see that the line pass through every point making \ein very close to zero. This sounds great for us; what can be so wrong about that. The problem comes when you try to use this in the real world which is what really matters. A complicated line like this doesn't have much chance of generalizing. That means even though we do perfectly in the training sample we will not be able to do as well out of sample. This situation is called overfitting. An analogy for this one would be you are trying to memorize all the questions on the practice test but you learn nothing from the practice; you just memorize the answers. You got a perfect score on the practice exam but you probably won't do well on the real exam.
+\begin{center}
+\includegraphics[width=\linewidth]{overfit.pdf}
+\end{center}
+
+The same situation happens as well when you try to do classification and your model is too complex or you have way too many features than the data points you have. You will find a fake pattern because of having ``Too much information". The chance of we being able to generalize is not so good. The most obvious way to solve ``Too much information'' problem is to get rid of the information. We will learn this later on in the course. We are not going to do that today.
+
+\section*{Regularization}
+
+The topic for today is called regularization. The basic idea can be described with the following analogy: if you are a studious person and you don't want to try too hard, find a friend who ask you out for Destiny every evening. Then you won't be able to try too hard anymore.
+
+Recall that for linear regression we found $\vec{w}$ by minimizing the following cost function:
+\begin{align}
+	\text{cost}(\vec{w})  =\frac{1}{2N}\sum \limits_{i=1}^{i=N} \left( \vec{w}\cdot\vec{x}^{(i)} - y^{(i)} \right)^2
+	\label{eq:rawcost}
+\end{align}
+
+This cost function was built on the premise that if the guess/line is close to the training point then it is a better line. Yes, it is a better line but there is a catch. It is a better line ``in sample''. However, what we really care is the out of sample error not in sample error. Being the best in sample is not really what we want, we want the best weight for out of sample error.
+
+We showed in the previous section that you can cheat this cost function in sample by adding more and more features and have $\vec{w}$ holds more and more parameters until the line passes through every point exactly. It is always possible to have polynomial of degree $N$ passes through $N$ data points. This is called Lagrange interpolation.
+
+So, the goal of regularization is to deter this kind of cheating. As we saw in the previous example. The second order polynomial is probably a better idea than sixth order polynomial. But the second order polynomial is just a sixth order polynomial with $w_3, w_4, w_5, w_6=0$. So if we some how penalized the fact that the value of these $w_i$ are too large then this should give us better generalization.
+
+Thus, if we don't want $w_3, w_4, w_5, w_6$ to be too big, we could modify the cost function in Equation \ref{eq:rawcost} to (for illustration purpose only)
+
+\begin{align}
+	\text{cost}_1(\vec{w})  =&\frac{1}{2N}\sum \limits_{i=1}^{i=N} \left( \vec{w}\cdot\vec{x}^{(i)} - y^{(i)} \right)^2\nonumber\\ & + 100000 w_3^2 + 100000 w_4^2\nonumber
+	\\&+100000 w_5^2 + 100000 w_6^2
+	\label{eq:modcost}
+\end{align}
+
+The equation above can be understood intuitively as the following: The first term will try make the line match the training points. But if we have to touch $w_3$ and $w_4$ we will be heavily penalized by the latter terms for making that usage of $w_3$ and $w_4$ not worth matching a few more points. So, the optimizer will choose the weight vector with low $w_3$ and $w_4$ but still fit the point quite well instead. All it does is that it helps the minimizer decide the trade off between using those weights and how well it fits the data.
+
+The popular regularizer is similar to the above:
+\begin{align}
+\text{cost}_{reg}(\vec{w})  =&\frac{1}{2N}\sum \limits_{i=1}^{i=N} \left( \vec{w}\cdot\vec{x}^{(i)} - y^{(i)} \right)^2\nonumber\\ & + \lambda \sum \limits_{j=1}^{j=d} w_j^2.
+\label{eq:costreg}
+\end{align}
+All it does is that it penalized by the the sum of square of the weight from $w_1$ and so on. The $\lambda$ is called the regularization parameter it really doesn't have to be large to get a good result. The $\lambda$ is telling you how much you should trade off between fitting all the data by using complicated model and fitting most of the data but use simpler model.  The figure below shows the sixth order polynomial fit when I regularized it with $\lambda = 0.01$. If you really think about it, we don't really need large $\lambda$. All we want the regularization term to do is that when we have a bunch of similarly good lines please pick the less complicated line.
+\begin{center}
+\includegraphics[width=\linewidth]{regularized.pdf}
+\end{center}
+
+It is important to note that the regularization term in Equation \ref{eq:costreg} does not include $w_0$ which is the intercept. This is because there is no reason to penalize the intercept; it just shift the graph up and down and doesn't add any complexity to the model. Another way to view it is that it is the factor that is not multiplied by the real feature when you try calculate you hypothesis. It gets multipled by $x_0$ which we made up to be 1.
+
+You may also ask how do I know which $\lambda$ to pick. The answer is if you can draw them, draw them. But, if you can't draw, we can do something with it too using Cross Validation. We will cover this later in the course.
+\end{multicols}
+
+\end{document}
